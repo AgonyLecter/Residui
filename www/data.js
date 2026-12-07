@@ -26,7 +26,7 @@ export const UPG = [
   { id:'pay',   name:'Tariffa a residuo', desc:'Compenso per ogni residuo rimosso', base:30, g:1.65, max:40 },
   { id:'time',  name:'Estensione contratto', desc:'Durata del turno', base:40, g:1.75, max:20 },
   { id:'shoe',  name:'Scarpe antiscivolo', desc:'Velocità di movimento', base:25, g:1.7, max:12 },
-  { id:'light', name:'Torcia professionale', desc:'Portata e ampiezza della luce', base:35, g:1.8, max:10 },
+  { id:'light', name:'Torcia frontale', desc:'Non in dotazione. Il primo acquisto la monta sul casco; i successivi aumentano portata e ampiezza del fascio', base:35, g:1.8, max:11 },
   { id:'radar', name:'Rilevatore residui', desc:'Segnala i residui sulla bussola', base:120, g:3.2, max:4 },
   { id:'foam',  name:'Detergente enzimatico', desc:'Pulisce anche i residui vicini', base:250, g:2.1, max:10 },
   { id:'prod',  name:'Premio produttività', desc:'Bonus se rimuovi tutti i residui', base:150, g:1.9, max:15 },

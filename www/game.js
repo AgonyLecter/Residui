@@ -7,6 +7,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { SECT, UPG, TOOLS, MESS_INFO, NOISES, NOISES_LATE, MSG, ITEMS, CONTRACTS, PHONE, ACH, FILES, pad } from './data.js';
 import * as A from './audio.js';
 import { mulberry32, texWall, texFloor, texCeil, texGrime, texMetal, bloodTex, bloodTex2, texSkin, textCanvas, setAniso } from './tex.js';
@@ -652,11 +654,67 @@ function addMess(type, rng){
     if (type==='remains'){
       const s=1.3+rng()*.5, d=decalMesh(pick(BT.pool,rng),s,s); d.position.set(m.x,yo,m.z); d.rotation.set(-PI/2,0,rng()*6.28); m.meshes.push(d); m.hl=d;
       const ch=new THREE.Mesh(remainsGeo(rng,SECT[L.si].exp), fleshMat); ch.position.set(m.x,0,m.z); ch.castShadow=true; ch.receiveShadow=true; ch.userData.disp=true; ch.userData.chunks=true; m.meshes.push(ch); m.chunks=ch;
+      if (ASSETS.head && (!L.messes.some(x=>x.type==='remains') || rng()<.4)){ const hg=new THREE.Group(), hm=new THREE.Mesh(headGeo(), headMat()); hm.scale.setScalar(.027); hm.castShadow=true; hm.rotation.set(0,0,PI/2+(rng()-.5)*.6); hm.position.y=.075; hg.add(hm); hg.position.set(m.x+(rng()-.5)*.5,0,m.z+(rng()-.5)*.5); hg.rotation.y=rng()*6.28; hg.userData.chunks=true; m.meshes.push(hg); }
     }
   }
   m.meshes.forEach(x=>L.group.add(x));
   L.messes.push(m); return m;
 }
+
+// ================= ASSET REALI: mani con scheletro (glTF) e scansione 3D =================
+const ASSETS={};
+function loadAssets(){
+  const ld=new GLTFLoader(), tl=new THREE.TextureLoader();
+  const get=u=>new Promise(r=>ld.load(u,g=>r(g),undefined,()=>r(null)));
+  const tex=u=>new Promise(r=>tl.load(u,t=>r(t),undefined,()=>r(null)));
+  return Promise.all([get('models/hand_l.glb'),get('models/hand_r.glb'),get('models/head.glb'),tex('models/head_col.jpg'),tex('models/head_nrm.jpg')]).then(([l,r,h,hc,hn])=>{
+    Object.assign(ASSETS,{ handL:l, handR:r, head:h, headCol:hc, headNrm:hn }); if (hc){ hc.colorSpace=THREE.SRGBColorSpace; hc.flipY=false; } if (hn) hn.flipY=false; });
+}
+const FINGERS={ thumb:['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip'],
+  index:['index-finger-metacarpal','index-finger-phalanx-proximal','index-finger-phalanx-intermediate','index-finger-phalanx-distal','index-finger-tip'],
+  middle:['middle-finger-metacarpal','middle-finger-phalanx-proximal','middle-finger-phalanx-intermediate','middle-finger-phalanx-distal','middle-finger-tip'],
+  ring:['ring-finger-metacarpal','ring-finger-phalanx-proximal','ring-finger-phalanx-intermediate','ring-finger-phalanx-distal','ring-finger-tip'],
+  pinky:['pinky-finger-metacarpal','pinky-finger-phalanx-proximal','pinky-finger-phalanx-intermediate','pinky-finger-phalanx-distal','pinky-finger-tip'] };
+const _hm=new THREE.Matrix4(), _hm2=new THREE.Matrix4(), _hr=new THREE.Matrix4(), _hq=new THREE.Quaternion();
+function makeHand(side, mat){
+  const gl=ASSETS[side==='l'?'handL':'handR']; if (!gl) return null;
+  const root=SkeletonUtils.clone(gl.scene), B={}; let mesh=null;
+  root.traverse(o=>{ if (o.isSkinnedMesh){ mesh=o; o.material=mat; o.frustumCulled=false; o.castShadow=false; o.receiveShadow=false; o.renderOrder=2; } if (o.isBone) B[o.name]=o; });
+  root.updateMatrixWorld(true);
+  const rest={}; for (const k in B) rest[k]=B[k].matrix.clone();
+  const rel={}; for (const f in FINGERS){ const ch=FINGERS[f]; for (let i=1;i<ch.length;i++) rel[ch[i]]=rest[ch[i-1]].clone().invert().multiply(rest[ch[i]]); }
+  const wInv=new THREE.Matrix4().copy(B.wrist.matrixWorld).invert();
+  return { root, mesh, B, rest, rel, wInv, side };
+}
+// curl: { thumb:[a,b], index:[a,b,c], ... } in radianti (flessione verso il palmo); opp: opposizione del pollice
+function poseHand(h, curl, opp=0, spread=0){
+  for (const f in FINGERS){ const ch=FINGERS[f], c=curl[f]||[]; const M=_hm.copy(h.rest[ch[0]]);
+    const sp = f==='index'?-spread : f==='ring'?spread*.6 : f==='pinky'?spread*1.3 : 0;
+    if (f==='thumb') M.multiply(_hr.makeRotationY(h.side==='l'?-opp:opp)).multiply(_hr.makeRotationX(-opp*.4));
+    M.decompose(h.B[ch[0]].position,h.B[ch[0]].quaternion,h.B[ch[0]].scale);
+    for (let i=1;i<ch.length;i++){ M.multiply(h.rel[ch[i]]); if (i<ch.length-1){ if (i===1 && sp) M.multiply(_hr.makeRotationY(sp)); M.multiply(_hr.makeRotationX(-(c[i-1]||0))); } M.decompose(h.B[ch[i]].position,h.B[ch[i]].quaternion,h.B[ch[i]].scale); }
+  }
+}
+// posiziona la mano così che il polso abbia: dita verso F, dorso verso D, nel punto P (coordinate del genitore)
+function placeHand(h, P, F, D){
+  const zw=_bv1.copy(F).negate().normalize(), yw=_bv2.copy(D); yw.addScaledVector(zw,-yw.dot(zw)).normalize(); const xw=_bv3.crossVectors(yw,zw);
+  _hm2.makeBasis(xw,yw,zw).setPosition(P); _hm2.multiply(h.wInv); _hm2.decompose(h.root.position,h.root.quaternion,h.root.scale);
+}
+function rubberMat(){
+  if (!rubberMat.m){ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle='#d9ac22'; g.fillRect(0,0,256,256);
+    for (let i=0;i<900;i++){ g.fillStyle=`rgba(${Math.random()<.5?120:255},${Math.random()<.5?90:220},40,${Math.random()*.08})`; g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*10,1+Math.random()*3); }
+    for (let i=0;i<12;i++){ const x=Math.random()*256, y=Math.random()*256, r=4+Math.random()*20; const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,'rgba(70,6,4,.85)'); gr.addColorStop(.6,'rgba(90,10,6,.45)'); gr.addColorStop(1,'rgba(90,10,6,0)'); g.fillStyle=gr; g.beginPath(); g.ellipse(x,y,r,r*(.4+Math.random()*.8),Math.random()*3,0,7); g.fill(); }
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    rubberMat.m=new THREE.MeshStandardMaterial({ map:t, color:new THREE.Color(.82,.8,.78), roughness:.36, metalness:0, envMapIntensity:1.1 }); }
+  return rubberMat.m;
+}
+function headGeo(){ if (headGeo.g) return headGeo.g; let geo=null; ASSETS.head.scene.traverse(o=>{ if (o.isMesh && !geo) geo=o.geometry; });
+  const p=geo.attributes.position, col=new Float32Array(p.count*3); let y0=1e9,y1=-1e9; for (let i=0;i<p.count;i++){ y0=Math.min(y0,p.getY(i)); y1=Math.max(y1,p.getY(i)); }
+  for (let i=0;i<p.count;i++){ const t=(p.getY(i)-y0)/(y1-y0), b=clamp(1-(t-.05)/.25,0,1), n=Math.sin(p.getX(i)*3.1)*Math.sin(p.getZ(i)*2.7)*.5+.5; const k=Math.max(b, n>.86?.6:0); col[i*3]=lerp(.86,.32,k); col[i*3+1]=lerp(.8,.03,k); col[i*3+2]=lerp(.84,.03,k); }
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3)); return (headGeo.g=geo); }
+function headMat(){ return headMat.m||(headMat.m=new THREE.MeshStandardMaterial({ map:ASSETS.headCol, normalMap:ASSETS.headNrm, vertexColors:true, roughness:.48, metalness:0, envMapIntensity:1 })); }
+const FIST={ thumb:[.8,.9], index:[1.35,1.55,.9], middle:[1.45,1.6,.9], ring:[1.5,1.6,.9], pinky:[1.55,1.55,.9] };
+const RELAX={ thumb:[.25,.3], index:[.25,.45,.3], middle:[.35,.55,.35], ring:[.45,.6,.4], pinky:[.55,.65,.45] };
 
 // ================= CREATURA 2.0 =================
 // Quadrupede emaciato con arti lunghissimi (IK a due ossa), cranio cieco con mandibole a quattro petali,
@@ -679,12 +737,15 @@ function boneGeo(len, r0, r1, seg=10, amp=.01, seed=1){
 function aimY(m,x,y,z){ m.quaternion.setFromUnitVectors(_UPV,_bv1.set(x,y,z).normalize()); return m; }
 function buildBeast(){
   const sk=texSkin(256); [sk.map,sk.normal].forEach(t=>{ t.repeat.set(2,2); });
-  const pc=document.createElement('canvas'); pc.width=pc.height=512; { const x=pc.getContext('2d'); x.fillStyle='#a69a8e'; x.fillRect(0,0,512,512);
+  const pc=document.createElement('canvas'); pc.width=pc.height=512; const vc=document.createElement('canvas'); vc.width=vc.height=512; { const x=pc.getContext('2d'); x.fillStyle='#a69a8e'; x.fillRect(0,0,512,512);
     for (let i=0;i<260;i++){ const px=Math.random()*512, py=Math.random()*512, r=8+Math.random()*60, gr=x.createRadialGradient(px,py,0,px,py,r), c=Math.random(); gr.addColorStop(0,c<.35?'rgba(120,60,62,.35)':c<.7?'rgba(70,72,66,.3)':'rgba(205,195,180,.3)'); gr.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=gr; x.fillRect(px-r,py-r,r*2,r*2); }
-    for (let v=0;v<70;v++){ let px=Math.random()*512, py=Math.random()*512, a=Math.random()*7; x.strokeStyle=`rgba(${60+Math.random()*40|0},20,40,${.25+Math.random()*.35})`; x.lineWidth=.6+Math.random()*1.8; x.beginPath(); x.moveTo(px,py); for (let k=0;k<14;k++){ a+=rnd(-.7,.7); px+=Math.cos(a)*9; py+=Math.sin(a)*9; x.lineTo(px,py); } x.stroke(); }
+    const vx=vc.getContext('2d'); vx.fillStyle='#000'; vx.fillRect(0,0,512,512);
+    for (let v=0;v<70;v++){ let px=Math.random()*512, py=Math.random()*512, a=Math.random()*7; const p0=[px,py,a]; x.strokeStyle=`rgba(${60+Math.random()*40|0},20,40,${.25+Math.random()*.35})`; x.lineWidth=.6+Math.random()*1.8; x.beginPath(); x.moveTo(px,py); const pts=[[px,py]]; for (let k=0;k<14;k++){ a+=rnd(-.7,.7); px+=Math.cos(a)*9; py+=Math.sin(a)*9; x.lineTo(px,py); pts.push([px,py]); } x.stroke();
+      if (v%2===0){ vx.strokeStyle=`rgba(255,${40+Math.random()*40|0},30,${.5+Math.random()*.5})`; vx.lineWidth=1+Math.random()*2; vx.beginPath(); pts.forEach(([a1,b1],k)=>k?vx.lineTo(a1,b1):vx.moveTo(a1,b1)); vx.stroke(); } }
     for (let i=0;i<5000;i++){ x.fillStyle=`rgba(0,0,0,${Math.random()*.12})`; x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1); } }
   const ptex=new THREE.CanvasTexture(pc); ptex.colorSpace=THREE.SRGBColorSpace; ptex.wrapS=ptex.wrapT=THREE.RepeatWrapping; ptex.repeat.set(2,2);
-  const skin=new THREE.MeshStandardMaterial({ map:ptex, color:new THREE.Color(2.4,2.2,2.1), bumpMap:ptex, bumpScale:2, roughness:.32, metalness:.04, envMapIntensity:1.3 });
+  const vtex=new THREE.CanvasTexture(vc); vtex.colorSpace=THREE.SRGBColorSpace; vtex.wrapS=vtex.wrapT=THREE.RepeatWrapping; vtex.repeat.set(2,2);
+  const skin=new THREE.MeshStandardMaterial({ emissiveMap:vtex, emissive:new THREE.Color(.55,.12,.08), map:ptex, color:new THREE.Color(2.4,2.2,2.1), bumpMap:ptex, bumpScale:2, roughness:.32, metalness:.04, envMapIntensity:1.3 });
   const dark=new THREE.MeshStandardMaterial({ map:ptex, bumpMap:ptex, bumpScale:2.5, color:new THREE.Color(.55,.42,.4), roughness:.35, envMapIntensity:1.2 });
   const bone=new THREE.MeshStandardMaterial({ color:0x8f8470, roughness:.3, metalness:.05, envMapIntensity:1.4 });
   const gum=new THREE.MeshStandardMaterial({ color:0x4a0806, roughness:.25, metalness:0, envMapIntensity:.5, side:THREE.DoubleSide });
@@ -863,7 +924,7 @@ function buildTool(t){
     const tip=new THREE.Object3D(); tip.position.set(0,.01,-.71); g.add(tip); g.userData.tip=tip;
     g.position.set(.25,-.27,-.52); g.scale.setScalar(.85);
   }
-  if (t<3) gloveOn(g,0,-.07,0); else gloveOn(g,0,-.1,.075,.3);
+  if (t<3) gloveOn(g,0,-.34,0); else gloveOn(g,0,-.1,.075,.3);
   g.traverse(o=>{ if (o.isMesh){ o.castShadow=false; o.receiveShadow=false; } });
   g.userData.base=[g.position.x,g.position.y,g.position.z]; g.userData.rot=[g.rotation.x,g.rotation.y,g.rotation.z];
   return g;
@@ -1354,7 +1415,7 @@ function tabSys(){
   ${S.ended?'<div class="row"><div class="rn">Finale e titoli di coda</div><button class="tbtn" data-a="end">RIVEDI</button></div>':''}
   <div class="row"><div class="rn">Cancella i progressi<small>Azzera crediti, forniture, settori e archivio</small></div><button class="tbtn red" data-a="reset">${TT.resetArm?'CONFERMA':'CANCELLA'}</button></div>
   <p class="dim" style="margin-top:16px">Turni: ${S.shifts} · Residui rimossi: ${fmt(S.stats.cleaned)} · Guadagno totale: ₡${fmt(S.stats.earned)} · Miglior turno: ₡${fmt(S.stats.best)}</p>
-  <p class="dim">RESIDUI — Creato da AgonyApp</p>`;
+  <p class="dim">RESIDUI — Creato da AgonyApp</p><p class="dim" style="font-size:.8em">Mani: WebXR Generic Hand (W3C Software License). Scansione testa "Infinite" di Lee Perry-Smith, CC BY 3.0 (ir-ltd.net). Three.js (MIT).</p>`;
 }
 tTabs.addEventListener('click', e=>{ const b=e.target.closest('[data-tab]'); if (!b) return; A.uiClick(); for (let i=0;i<5;i++) setTimeout(A.typeClick, i*45+Math.random()*30); TT.tab=b.dataset.tab; TT.resetArm=false; renderTerm(); tC.scrollTop=0; });
 tC.addEventListener('click', e=>{
@@ -1377,7 +1438,8 @@ tC.addEventListener('click', e=>{
   renderTerm();
 });
 tC.addEventListener('input', e=>{ const s=e.target.dataset.s; if (!s) return; const v=+e.target.value; S.set[s]=v; if (s==='bright') renderer.toneMappingExposure=v; if (s==='vol') A.setVol(v); save(); });
-function applyLight(){ const l=lv('light'); flash.distance=14+3*l; flash.angle=.45+.03*l; flash.intensity=12.5+2.5*l; }
+function applyLight(){ const l=lv('light'); if (l>0){ flash.distance=14+3*(l-1); flash.angle=.45+.03*(l-1); flash.penumbra=.6; flash.decay=1.6; flash.color.setRGB(1,.945,.86); flash.map=flash.userData.cookie||flash.map; }
+  else { flash.distance=3.6; flash.angle=1.2; flash.penumbra=1; flash.decay=2; flash.color.setRGB(1,.62,.3); if (!flash.userData.cookie) flash.userData.cookie=flash.map; } }
 
 // ================= FILMATI =================
 const CINE = { shots:[], i:0, t:0, fired:null, onEnd:null, skip:null };
@@ -1499,7 +1561,7 @@ function endingRoll(){
     let ids=''; for (let i=1;i<=S.emp;i++) ids+= i===S.emp ? `<b><s>#${pad(i)}</s></b>` : `<s>#${pad(i)}</s>`;
     e.innerHTML=`<div class="rollBox"><div class="roll" id="roll"><div class="gap"></div><h1>RESIDUI</h1><div class="sm">Creato da AgonyApp</div><div class="gap"></div>
       <div class="sm">IN MEMORIA DEL PERSONALE NOTTURNO</div><div class="ids">${ids}</div><div class="gap"></div>
-      <div class="sm">Meridian Servizi Integrati ringrazia per la collaborazione.</div><div class="sm">Nessun residuo è andato sprecato.</div><div class="gap"></div>
+      <div class="sm">Meridian Servizi Integrati ringrazia per la collaborazione.</div><div class="gap"></div><div class="sm">Mani: WebXR Generic Hand · W3C</div><div class="sm">Scansione "Infinite" di Lee Perry-Smith · CC BY 3.0</div><div class="sm">Motore: Three.js</div><div class="sm">Nessun residuo è andato sprecato.</div><div class="gap"></div>
       <h1 style="font-size:clamp(40px,7vmax,80px)">RESIDUI</h1><div class="sm">Creato da AgonyApp</div><div class="gap"></div></div></div>
       <div id="endBtns"><button class="tbtn" id="btnEndCont">CONTINUA A LAVORARE</button></div>`;
     const roll=$('#roll'), box=e.querySelector('.rollBox'); let y=box.clientHeight; const t0=performance.now();
@@ -1515,56 +1577,43 @@ function endingRoll(){
 // ================= INTERFACCIA DIEGETICA =================
 // ---- dispositivo al polso (Meridian TRACK-7) ----
 const DEV = { g:null, c:null, tex:null, t:0, led:null, base:new THREE.Vector3(.0,-.19,-.31) };
-function gloveMat(){
-  if (!gloveMat.m){ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle='#e0b42a'; g.fillRect(0,0,256,256);
-    for (let i=0;i<900;i++){ g.fillStyle=`rgba(${Math.random()<.5?120:255},${Math.random()<.5?90:220},40,${Math.random()*.08})`; g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*10,1+Math.random()*3); }
-    for (let i=0;i<14;i++){ const x=Math.random()*256, y=Math.random()*256, r=4+Math.random()*22; const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,'rgba(70,6,4,.85)'); gr.addColorStop(.6,'rgba(90,10,6,.5)'); gr.addColorStop(1,'rgba(90,10,6,0)'); g.fillStyle=gr; g.beginPath(); g.ellipse(x,y,r,r*(.4+Math.random()*.8),Math.random()*3,0,7); g.fill(); }
-    g.strokeStyle='rgba(60,40,0,.25)'; for (let i=0;i<40;i++){ g.beginPath(); const y=Math.random()*256; g.moveTo(0,y); g.bezierCurveTo(80,y+rnd(-8,8),170,y+rnd(-8,8),256,y+rnd(-6,6)); g.stroke(); }
-    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; M(0); gloveMat.m=new THREE.MeshMatcapMaterial({ matcap:MATCAP, map:t, color:new THREE.Color(1.05,1.05,1.05) }); }
-  return gloveMat.m;
-}
-function sleeveMat(){
-  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle='#4a5a74'; g.fillRect(0,0,256,256);
-  for (let y=0;y<256;y+=2){ g.fillStyle=`rgba(0,0,0,${.05+Math.random()*.06})`; g.fillRect(0,y,256,1); }
-  for (let i=0;i<3000;i++){ g.fillStyle=`rgba(255,255,255,${Math.random()*.05})`; g.fillRect(Math.random()*256,Math.random()*256,1,1); }
+function gloveMat(){ return rubberMat(); }
+function sleeveMat(){ if (sleeveMat.m) return sleeveMat.m;
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle='#3d4b63'; g.fillRect(0,0,256,256);
+  for (let y=0;y<256;y+=2){ g.fillStyle=`rgba(0,0,0,${.05+Math.random()*.07})`; g.fillRect(0,y,256,1); }
+  for (let x=0;x<256;x+=3){ g.fillStyle=`rgba(255,255,255,${Math.random()*.03})`; g.fillRect(x,0,1,256); }
   for (let i=0;i<10;i++){ const x=Math.random()*256, y=Math.random()*256, r=6+Math.random()*30, gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,i<4?'rgba(60,8,6,.6)':'rgba(30,25,20,.35)'); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); }
-  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return new THREE.MeshMatcapMaterial({ matcap:MATCAP, map:t });
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return (sleeveMat.m=new THREE.MeshStandardMaterial({ map:t, bumpMap:t, bumpScale:1.5, roughness:.92, metalness:0, envMapIntensity:1.1 }));
 }
 function buildDevice(){
-  const g=new THREE.Group(); camera.add(g); DEV.g=g; M(0); const gm=gloveMat(), sm=sleeveMat();
+  const g=new THREE.Group(); camera.add(g); DEV.g=g; M(0); const sm=sleeveMat();
+  const SM=(c,r=.6,m=0)=>new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:m, envMapIntensity:1.2 });
   const add=(geo,mat,par,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); par.add(m); return m; };
-  // manica: profilo con pieghe, asse lungo +X (gomito a -X)
-  const pr=[]; for (let i=0;i<=24;i++){ const u=i/24, x=-.5+u*.43; let r=.05-u*.011+Math.sin(u*31)*.0025*(1-u)+Math.exp(-((u-.93)**2)/.002)*.004; pr.push(new THREE.Vector2(r,x)); }
-  const sg=new THREE.LatheGeometry(pr,26).rotateZ(-PI/2); const sp=sg.attributes.position; for (let i=0;i<sp.count;i++){ const x=sp.getX(i), y=sp.getY(i), z=sp.getZ(i), a=Math.atan2(z,y); const k=1+.06*Math.sin(a*3+x*40)*Math.sin(x*23); sp.setY(i,y*k); sp.setZ(i,z*k); } sg.computeVertexNormals();
+  // manica (chiusa verso il gomito), pieghe
+  const pr=[new THREE.Vector2(0,-.62)]; for (let i=0;i<=26;i++){ const u=i/26, x=-.6+u*.53; let r=.052-u*.012+Math.sin(u*31)*.0025*(1-u)+Math.exp(-((u-.93)**2)/.002)*.004; pr.push(new THREE.Vector2(r,x)); }
+  const sg=new THREE.LatheGeometry(pr,28).rotateZ(-PI/2); const sp=sg.attributes.position; for (let i=0;i<sp.count;i++){ const x=sp.getX(i), y=sp.getY(i), z=sp.getZ(i), a=Math.atan2(z,y); const k=1+.06*Math.sin(a*3+x*40)*Math.sin(x*23); sp.setY(i,y*k); sp.setZ(i,z*k); } sg.computeVertexNormals();
   add(sg,sm,g);
-  // banda catarifrangente
-  add(new THREE.CylinderGeometry(.0478,.0478,.022,26,1,true).rotateZ(PI/2), new THREE.MeshMatcapMaterial({ matcap:MATCAP_M, color:new THREE.Color(1.6,1.6,1.4), side:THREE.DoubleSide }), g, -.33);
-  // polsino a coste
+  add(new THREE.CylinderGeometry(.0488,.0488,.022,28,1,true).rotateZ(PI/2), new THREE.MeshStandardMaterial({ color:0xd9dccb, roughness:.18, metalness:.85, envMapIntensity:2.2, side:THREE.DoubleSide }), g, -.36);
   const cf=new THREE.CylinderGeometry(.039,.041,.034,32,2).rotateZ(PI/2); const cp=cf.attributes.position; for (let i=0;i<cp.count;i++){ const y=cp.getY(i), z=cp.getZ(i), a=Math.atan2(z,y), k=1+.05*(Math.sin(a*16)>0?1:-1); cp.setY(i,y*k); cp.setZ(i,z*k); } cf.computeVertexNormals();
-  add(cf,M(0x2a3346,.9),g,-.072);
-  // guanto: polso, palmo, nocche, dita
-  add(new THREE.CylinderGeometry(.033,.036,.06,20).rotateZ(PI/2),gm,g,-.035);
-  const palm=new THREE.SphereGeometry(.05,20,14); palm.scale(1.05,.42,.9); add(palm,gm,g,.035,-.004,0);
-  const fing=[[-.033,.03,.9],[-.011,.034,1],[.011,.032,.96],[.032,.026,.8]];
-  fing.forEach(([z,l,k],fi)=>{ let par=new THREE.Group(); par.position.set(.075,.0,z); par.rotation.set(0,-z*1.2,-.5-fi*.08); g.add(par);
-    add(new THREE.SphereGeometry(.0115,10,8),gm,par);
-    [l,l*.72,l*.6].forEach((L,si)=>{ const seg=new THREE.Group(); seg.position.x=si?[l,l*.72][si-1]:0; seg.rotation.z=si?-(.75+si*.2)*k:0; par.add(seg); add(new THREE.CapsuleGeometry(.0098-si*.0012,L,4,10).rotateZ(PI/2).translate(L/2,0,0),gm,seg); par=seg; }); });
-  { let par=new THREE.Group(); par.position.set(.03,-.014,-.04); par.rotation.set(.3,.95,-.7); g.add(par);
-    [.034,.026].forEach((L,si)=>{ const seg=new THREE.Group(); seg.position.x=si?.034:0; seg.rotation.z=si?-.35:0; par.add(seg); add(new THREE.CapsuleGeometry(.012-si*.0015,L,4,10).rotateZ(PI/2).translate(L/2,0,0),gm,seg); par=seg; }); }
-  // TRACK-7: guscio arrotondato estruso, cinturino, viti, antenna, LED
+  add(cf,SM(0x262e40,.95),g,-.075);
+  add(new THREE.CylinderGeometry(.029,.036,.075,24).rotateZ(PI/2),rubberMat(),g,-.032);
+  // mano vera (scheletro glTF)
+  DEV.hand=makeHand('l', rubberMat());
+  if (DEV.hand){ g.add(DEV.hand.root); placeHand(DEV.hand,_bv4.set(-.012,0,0),new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0)); poseHand(DEV.hand,RELAX,.25,.04); }
+  // TRACK-7
   const W=.1, D=.08, r=.013, sh=new THREE.Shape(); sh.moveTo(-W/2+r,-D/2); sh.lineTo(W/2-r,-D/2); sh.quadraticCurveTo(W/2,-D/2,W/2,-D/2+r); sh.lineTo(W/2,D/2-r); sh.quadraticCurveTo(W/2,D/2,W/2-r,D/2); sh.lineTo(-W/2+r,D/2); sh.quadraticCurveTo(-W/2,D/2,-W/2,D/2-r); sh.lineTo(-W/2,-D/2+r); sh.quadraticCurveTo(-W/2,-D/2,-W/2+r,-D/2);
   const hg=new THREE.ExtrudeGeometry(sh,{ depth:.018, bevelEnabled:true, bevelThickness:.004, bevelSize:.004, bevelSegments:3, curveSegments:6 }).rotateX(-PI/2);
-  const hx=-.16; add(hg,M(0x3c4044,.5),g,hx,.036,0);
-  add(new THREE.CylinderGeometry(.0505,.0505,.058,28,1,true).rotateZ(PI/2),M(0x18191b,.9),g,hx,0,0).material.side=THREE.DoubleSide;
-  const rim=new THREE.ExtrudeGeometry(sh,{ depth:.003, bevelEnabled:false }).rotateX(-PI/2); add(rim,M(0x0c0c0d,.4),g,hx,.0575,0).scale.set(.93,1,.93);
-  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>add(new THREE.CylinderGeometry(.0035,.0035,.003,8),M(0xb8b8b0,.3,1),g,hx+a*.043,.06,b*.033));
-  add(new THREE.BoxGeometry(.014,.01,.012),M(0xa11c14,.5),g,hx+.057,.046,.018); add(new THREE.BoxGeometry(.014,.01,.012),M(0x2a2d31,.5),g,hx+.057,.046,-.012);
-  add(new THREE.CylinderGeometry(.004,.005,.04,8),M(0x111,.6),g,hx-.04,.07,-.038,0,0,-.5);
-  DEV.led=add(new THREE.SphereGeometry(.004,8,6),new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.2,.1) }),g,hx+.044,.06,-.036);
+  const hx=-.17; add(hg,SM(0x3a3e43,.45,.6),g,hx,.038,0);
+  add(new THREE.CylinderGeometry(.0515,.0515,.058,28,1,true).rotateZ(PI/2),SM(0x161719,.8),g,hx,0,0).material.side=THREE.DoubleSide;
+  const rim=new THREE.ExtrudeGeometry(sh,{ depth:.003, bevelEnabled:false }).rotateX(-PI/2); add(rim,SM(0x0b0b0c,.35,.2),g,hx,.0595,0).scale.set(.93,1,.93);
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>add(new THREE.CylinderGeometry(.0035,.0035,.003,8),SM(0xc8c8c0,.25,1),g,hx+a*.043,.062,b*.033));
+  add(new THREE.BoxGeometry(.014,.01,.012),SM(0xa11c14,.5),g,hx+.057,.048,.018); add(new THREE.BoxGeometry(.014,.01,.012),SM(0x2a2d31,.5),g,hx+.057,.048,-.012);
+  add(new THREE.CylinderGeometry(.004,.005,.04,8),SM(0x111111,.6),g,hx-.04,.072,-.038,0,0,-.5);
+  DEV.led=add(new THREE.SphereGeometry(.004,8,6),new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.2,.1) }),g,hx+.044,.062,-.036);
   DEV.c=document.createElement('canvas'); DEV.c.width=320; DEV.c.height=256; DEV.tex=new THREE.CanvasTexture(DEV.c); DEV.tex.colorSpace=THREE.SRGBColorSpace;
-  add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshBasicMaterial({ map:DEV.tex, color:new THREE.Color(1.25,1.25,1.25) }), g, hx, .0605, 0, -PI/2);
-  add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshMatcapMaterial({ matcap:MATCAP_M, transparent:true, opacity:.1, depthWrite:false }), g, hx, .0612, 0, -PI/2);
-  g.position.copy(DEV.base);
+  add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshBasicMaterial({ map:DEV.tex, color:new THREE.Color(1.3,1.3,1.3) }), g, hx, .0625, 0, -PI/2);
+  add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshMatcapMaterial({ matcap:MATCAP_M, transparent:true, opacity:.09, depthWrite:false }), g, hx, .0632, 0, -PI/2);
+  DEV.up=0; DEV.v=0;
   g.traverse(o=>{ if (o.isMesh){ o.castShadow=false; o.receiveShadow=false; o.renderOrder=2; } });
 }
 function drawDevice(){
@@ -1622,12 +1671,16 @@ function updDevice(dt){
   if (!DEV.g) return;
   const vis=['room','shift','closing','after','dying','prep'].includes(G.state) && SEAT.k<.05;
   if (DEV.led) DEV.led.material.color.setRGB(((G.t*(G.state==='dying'?6:1.5))%1)<.5?3:.2,.15,.08); DEV.g.visible=vis; if (!vis) return;
-  const ma=Math.min(1,G.moveAmt), warn=G.state==='shift'&&G.time<=15, up=clamp((-P.pitch-.42)/.45,0,1);
-  { const bobx=Math.sin(G.step*PI)*.008*ma-G.roll*.05+(warn?(Math.random()-.5)*.003:0), boby=Math.abs(Math.cos(G.step*PI))*.008*ma+Math.sin(G.t*1.3)*.002;
-    const C=_dvE.set(lerp(-.27,-.1,up)+bobx, lerp(-.34,-.1,up)+boby, lerp(-.38,-.37,up)), X=_dvX.set(lerp(.75,.72,up),lerp(.3,.42,up),-.55).normalize(), Wp=_dvW.copy(C).addScaledVector(X,.16);
-    const N=_dvY.copy(C).negate().normalize(); N.addScaledVector(X,-N.dot(X)).normalize(); const Z=_dvZ.crossVectors(X,N);
+  const ma=Math.min(1,G.moveAmt), warn=G.state==='shift'&&G.time<=15, tgt=clamp((-P.pitch-.6)/.3,0,1);
+  { const k=60, c=2*Math.sqrt(k), a=k*(tgt-DEV.up)-c*DEV.v; DEV.v+=a*Math.min(dt,.05); DEV.up+=DEV.v*Math.min(dt,.05); }
+  const up=clamp(DEV.up,0,1.08), e=up*up*(3-2*Math.min(1,up));
+  { const bobx=Math.sin(G.step*PI)*.007*ma-G.roll*.05+(warn?(Math.random()-.5)*.003:0), boby=Math.abs(Math.cos(G.step*PI))*.007*ma+Math.sin(G.t*1.3)*.0015;
+    // abbassato: braccio lungo il fianco, quasi fuori campo; alzato: avambraccio orizzontale davanti, quadrante girato verso di te
+    const C=_dvE.set(lerp(-.36,-.06,e)+bobx, lerp(-.56,-.085,e)+boby, lerp(-.3,-.29,e));
+    const X=_dvX.set(lerp(.55,.97,e),lerp(.75,.16,e),lerp(-.35,-.12,e)).normalize(), Wp=_dvW.copy(C).addScaledVector(X,.17);
+    const N=_dvY.copy(C).negate().normalize(); _dvZ.set(-.8,.2,.55).normalize(); N.lerp(_dvZ,1-e).normalize(); N.addScaledVector(X,-N.dot(X)).normalize(); const Z=_dvZ.crossVectors(X,N);
     _dvM.makeBasis(X,N,Z); DEV.g.quaternion.setFromRotationMatrix(_dvM); DEV.g.position.copy(Wp); }
-  if (gloveMat.m){ const lk=G.blackout||G.state==='dying'?.42:.8; gloveMat.m.color.setScalar(lk); }
+  if (DEV.hand){ const tw=Math.sin(G.t*.7)*.06; const cu={}; for (const f in RELAX) cu[f]=RELAX[f].map(v=>v*(1-e*.35)+tw+(G.state==='dying'?.5:0)); poseHand(DEV.hand,cu,.25,.04+e*.04); }
   DEV.t-=dt; if (DEV.t<=0){ DEV.t=G.state==='dying'?.07:.12; drawDevice(); }
 }
 // ---- riquadro di messa a fuoco della bodycam sul residuo ----
@@ -1758,12 +1811,18 @@ function updLens(dt){
   if (LENS.active<=0){ LENS.c.getContext('2d').clearRect(0,0,256,128); LENS.tex.needsUpdate=true; FXU.uLens.value=0; }
 }
 // ---- guanto sull'attrezzo ----
-function gloveOn(parent,x,y,z,rx=0){ const gg=new THREE.Group(), gm=gloveMat(); gg.position.set(x,y,z); gg.rotation.x=rx;
-  const palm=new THREE.Mesh(new THREE.SphereGeometry(.032,14,10), gm); palm.scale.set(1.35,1.5,1.1); palm.position.set(.018,0,.008); gg.add(palm);
-  for (let k=0;k<4;k++){ const f=new THREE.Mesh(new THREE.TorusGeometry(.021,.0085,6,12,PI*1.3), gm); f.rotation.set(PI/2,0,-.3); f.position.set(0,.03-k*.02,0); gg.add(f); }
-  const th=new THREE.Mesh(new THREE.CapsuleGeometry(.009,.03,4,8), gm); th.position.set(-.012,.03,.02); th.rotation.z=.6; gg.add(th);
-  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.03,.034,.05,12), M(0x24272c,.9)); cuff.position.set(.035,-.05,.01); cuff.rotation.z=.5; gg.add(cuff);
-  parent.add(gg); return gg; }
+function gloveOn(parent,x,y,z,rx=0){
+  const gg=new THREE.Group(); gg.position.set(x,y,z); gg.rotation.x=rx; parent.add(gg);
+  const h=makeHand('r', rubberMat()); if (!h) return gg;
+  // impugnatura: asse del manico = Y locale; dita che avvolgono verso -X, dorso verso la camera (+Z)
+  gg.add(h.root); placeHand(h,_bv4.set(.07,-.012,.03),new THREE.Vector3(-1,0,-.35),new THREE.Vector3(.3,0,1)); poseHand(h,FIST,-.5,0);
+  // centra il pugno sull'asse del manico (misurato sulle ossa in posa)
+  gg.updateMatrixWorld(true); const c=new THREE.Vector3(), v=new THREE.Vector3(); ['index-finger-phalanx-proximal','middle-finger-phalanx-proximal','index-finger-phalanx-distal','middle-finger-phalanx-distal'].forEach(n=>{ h.B[n].getWorldPosition(v); gg.worldToLocal(v); c.add(v); }); c.multiplyScalar(.25);
+  h.root.position.x-=c.x; h.root.position.z-=c.z;
+  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.033,.037,.07,20), rubberMat()); cuff.position.set(.105,-.012,.045); cuff.rotation.z=PI/2; cuff.rotation.y=-.3; gg.add(cuff);
+  const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.3,20), sleeveMat()); sl.position.set(.27,-.012,.1); sl.rotation.z=PI/2; sl.rotation.y=-.3; gg.add(sl);
+  gg.traverse(o=>{ if (o.isMesh){ o.renderOrder=2; o.castShadow=false; } });
+  return gg; }
 
 // ================= CACCIA (tempo scaduto) =================
 const HUNT={ rel:-1, st:'off', d:null, q:null, ffT:0, ping:0, stepT:0, clickT:2, breathT:0, spotT:0, lost:0, offMax:0, hx:0, hz:0, yaw:0, jy:0, bit:false, snapped:false, dist:99, spd:0 };
@@ -2014,7 +2073,8 @@ function update(dt){
     const lists=[R.col]; if (L.group && L.group.visible) lists.push(L.col); if (doorClosed()) lists.push([DOORBOX]);
     for (let d=.35; d<Math.min(nd*cp,4); d+=.3){ const x=P.x+fx*d, z=P.z+fz*d; let hit=false; for (const li of lists){ for (const b of li){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ nd=Math.min(nd,d/Math.max(.2,cp)); break; } }
     G.expo=lerp(G.expo||1, clamp((nd-.15)/2.8,.12,1), Math.min(1,dt*6)); }
-  flash.intensity=(12.5+2.5*lv('light'))*fl*G.expo;
+  flash.intensity = lv('light')>0 ? (12.5+2.5*(lv('light')-1))*fl*G.expo : (G.state==='dying'||G.state==='jump' ? 1.4 : .5)*(fl<.5?.3:1);
+  if (lv('light')===0) flash.color.setRGB(G.state==='dying'?1:1, G.state==='dying'?.18:.62, G.state==='dying'?.1:.3);
   // --- stanzino ---
   R.flick=Math.max(0,R.flick-dt);
   const rf = R.flick>0 ? (Math.random()<.5?.08:1) : (Math.random()<.004?.3:1);
@@ -2094,7 +2154,8 @@ function frame(now){
 function boot(){
   const msg=$('#bootMsg'), btn=$('#bootBtn');
   msg.textContent='Preparazione degli uffici…';
-  setTimeout(()=>{
+  setTimeout(async ()=>{
+    await loadAssets();
     grimeTex=texGrime(256);
     furnMat=new THREE.MeshLambertMaterial({ vertexColors:true, map:grimeTex });
     fleshMat=new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.24, metalness:0, envMapIntensity:.9 });

@@ -55,6 +55,7 @@ if mode == 'sfx':
             page = get(url).decode('utf-8', 'ignore')
         except Exception as e:
             print('ERR', key, e); continue
+        if key == list(Q)[0]: pathlib.Path('tools/sfxcand/debug.html').write_text(page[:200000], encoding='utf-8')
         players = re.findall(r'<div[^>]*class="bw-player[^"]*"[^>]*>', page)
         n = 0
         for p in players:
@@ -73,9 +74,19 @@ if mode == 'sfx':
             if n >= int(os.environ.get('PER', '3')): break
         print(key, n)
     oga = pathlib.Path('tools/oga'); oga.mkdir(parents=True, exist_ok=True)
-    for fn in os.environ.get('OGA', '').split():
+    files = []
+    for ent in os.environ.get('OGA', '').split():
+        if ent.startswith('content/'):
+            try:
+                pg = get('https://opengameart.org/' + ent).decode('utf-8', 'ignore')
+                files += sorted(set(re.findall(r'https://opengameart\.org/sites/default/files/[^"\']+\.(?:zip|ogg|wav|mp3|flac)', pg)))
+            except Exception as e: print('ERR page', ent, e)
+        else: files.append('https://opengameart.org/sites/default/files/' + ent)
+    print('OGA files', files)
+    for url in files:
+        fn = urllib.parse.unquote(url.rsplit('/', 1)[1])
         try:
-            data = get('https://opengameart.org/sites/default/files/' + fn)
+            data = get(url)
         except Exception as e:
             print('ERR oga', fn, e); continue
         if fn.endswith('.zip'):

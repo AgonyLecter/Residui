@@ -63,6 +63,8 @@ function smp(k, dest, o={}){
   return { s, g };
 }
 export function hasBank(){ return bankReady; }
+export function playAt(k,x,y,z,o={}){ if (!ctx||!BANK[k]) return null; return smp(k, pan(x,y,z,o.ref||2,o.roll||.5), o); }
+export function has(k){ return !!BANK[k]; }
 export function play(k, o={}){ return smp(k, o.dest, o); }
 function startLoops(){
   const L=(k,g)=>{ if (BANK[k]) smp(k, g, { loop:true, vol:1 }); };

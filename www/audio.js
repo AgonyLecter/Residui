@@ -150,3 +150,83 @@ export function klaxon(){
 }
 export const now = () => ctx ? ctx.currentTime : 0;
 export function auSuspend(on){ if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch(e){} }
+
+// ================= AUDIO 3D POSIZIONALE =================
+const lp_ = (a,b,t) => a+(b-a)*Math.max(0,Math.min(1,t));
+export function listen(x,y,z,yaw){
+  if (!ctx) return; const L=ctx.listener, fx=-Math.sin(yaw), fz=-Math.cos(yaw), t=ctx.currentTime;
+  try {
+    if (L.positionX){ L.positionX.setTargetAtTime(x,t,.02); L.positionY.setTargetAtTime(y,t,.02); L.positionZ.setTargetAtTime(z,t,.02); L.forwardX.setTargetAtTime(fx,t,.02); L.forwardY.setTargetAtTime(0,t,.02); L.forwardZ.setTargetAtTime(fz,t,.02); L.upX.value=0; L.upY.value=1; L.upZ.value=0; }
+    else { L.setPosition(x,y,z); L.setOrientation(fx,0,fz,0,1,0); }
+  } catch(e){}
+}
+function pan(x,y,z,ref=1.6,rev=.3){
+  const p=ctx.createPanner(); p.panningModel='HRTF'; p.distanceModel='inverse'; p.refDistance=ref; p.rolloffFactor=1.35; p.maxDistance=80;
+  if (p.positionX){ p.positionX.value=x; p.positionY.value=y; p.positionZ.value=z; } else p.setPosition(x,y,z);
+  p.connect(AU.sfx); const s=gain(rev); p.connect(s); s.connect(AU.rev); return p;
+}
+function movePan(p,x,y,z,t){ if (p.positionX){ p.positionX.linearRampToValueAtTime(x,t); p.positionY.linearRampToValueAtTime(y,t); p.positionZ.linearRampToValueAtTime(z,t); } }
+function burst(dest,t,type,f,q,peak,dur){ const n=noise(false), b=filt(type,f,q), g=gain(); n.connect(b); b.connect(g); g.connect(dest); env(g,t,.002,peak,.005,dur); n.start(t,Math.random()); n.stop(t+dur+.1); }
+export function scratchAt(x,z,vol=.5){ if (!ctx) return; const p=pan(x,1.4,z), t0=T(); const n=12+Math.random()*12; for (let i=0;i<n;i++) burst(p,t0+i*(.04+Math.random()*.07),'highpass',2000+Math.random()*2500,1,vol*(.4+Math.random()*.6),.04); }
+export function thumpAt(x,z,vol=.7){ if (!ctx) return; const p=pan(x,1,z,2), t=T(); const o=osc('sine',65), g=gain(); o.connect(g); g.connect(p); o.frequency.setValueAtTime(75,t); o.frequency.exponentialRampToValueAtTime(30,t+.35); env(g,t,.005,vol,.05,.45); o.start(t); o.stop(t+.7); burst(p,t,'lowpass',500,1,vol*.5,.15); }
+export function slamAt(x,z){ if (!ctx) return; const p=pan(x,1.2,z,2.5,.6), t=T(); burst(p,t,'lowpass',1200,1,1,.25); const o=osc('sine',90), g=gain(); o.connect(g); g.connect(p); o.frequency.setValueAtTime(110,t); o.frequency.exponentialRampToValueAtTime(35,t+.4); env(g,t,.002,1,.04,.5); o.start(t); o.stop(t+.8); [180,262,397].forEach(f=>{ const r=osc('triangle',f), rg=gain(); r.connect(rg); rg.connect(p); env(rg,t,.002,.12,.01,1.2); r.start(t); r.stop(t+1.4); }); }
+export function knockAt(x,z,n=3){ if (!ctx) return; const p=pan(x,1.3,z,2), t0=T(); for (let i=0;i<n;i++){ const t=t0+i*.38; burst(p,t,'bandpass',700,2,.6,.08); const o=osc('sine',120), g=gain(); o.connect(g); g.connect(p); env(g,t,.002,.35,.01,.1); o.start(t); o.stop(t+.15); } }
+export function zapAt(x,z){ if (!ctx) return; const p=pan(x,2.8,z,1.2), t0=T(); for (let i=0;i<8;i++) burst(p,t0+Math.random()*.35,'highpass',3500,1,.25+Math.random()*.3,.015+Math.random()*.03); const o=osc('sawtooth',120), g=gain(), f=filt('bandpass',240,3); o.connect(f); f.connect(g); g.connect(p); env(g,t0,.005,.12,.25,.1); o.start(t0); o.stop(t0+.45); }
+export function stepsAt(path, dur){ if (!ctx || path.length<2) return; const p=pan(path[0][0],.3,path[0][1],1.8), t0=T(); const seg=dur/(path.length-1);
+  path.forEach((q,i)=>{ if (i) movePan(p,q[0],.3,q[1],t0+i*seg); });
+  for (let t=0;t<dur;t+=.42+Math.random()*.12){ burst(p,t0+t,'bandpass',260+Math.random()*120,1.1,.5,.08); const o=osc('sine',55), g=gain(); o.connect(g); g.connect(p); env(g,t0+t,.003,.35,.01,.09); o.start(t0+t); o.stop(t0+t+.14); } }
+export function ventAt(x,z){ if (!ctx) return; const p=pan(x,2.9,z,1.5), t=T(), d=1.6+Math.random(); const n=noise(false), b=filt('bandpass',900,2), g=gain(), am=gain(.5), lfo=osc('square',16+Math.random()*8), lg=gain(.5);
+  lfo.connect(lg); lg.connect(am.gain); n.connect(b); b.connect(am); am.connect(g); g.connect(p); env(g,t,.1,.5,d,.3); n.start(t); n.stop(t+d+.5); lfo.start(t); lfo.stop(t+d+.5);
+  for (let i=0;i<4;i++){ const tt=t+Math.random()*d; const r=osc('triangle',300+Math.random()*500), rg=gain(); r.connect(rg); rg.connect(p); env(rg,tt,.001,.15,.01,.25); r.start(tt); r.stop(tt+.3); } }
+export function breathAt(x,z,dur=3){ if (!ctx) return; const p=pan(x,2.2,z,1.5,.4), t0=T();
+  for (let t=0;t<dur;t+=1.3){ [0,.62].forEach((o,k)=>{ const n=noise(false), b=filt('bandpass',k?380:520,1.5), g=gain(); n.connect(b); b.connect(g); g.connect(p); env(g,t0+t+o,.18,k?.35:.28,.12,.3); n.start(t0+t+o,Math.random()); n.stop(t0+t+o+.7); }); }
+  const o=osc('sawtooth',48), g=gain(), f=filt('lowpass',160); o.connect(f); f.connect(g); g.connect(p); env(g,t0,.6,.25,dur-.8,.6); o.start(t0); o.stop(t0+dur+.3); }
+export function ringAt(x,z){ if (!ctx) return ()=>{}; const p=pan(x,.9,z,2.2,.35), t0=T(), out=gain(); out.connect(p);
+  for (let k=0;k<14;k++){ const t=t0+k*3; [440,480].forEach(f=>{ const o=osc('sine',f); o.connect(out); o.start(t); o.stop(t+1.8); }); }
+  const am=out.gain; am.setValueAtTime(0,t0); for (let k=0;k<14;k++){ const t=t0+k*3; for (let j=0;j<36;j++){ am.setValueAtTime(j%2?0:.16,t+j*.05); } am.setValueAtTime(0,t+1.8); }
+  return () => { try { am.cancelScheduledValues(ctx.currentTime); am.setValueAtTime(0,ctx.currentTime); } catch(e){} };
+}
+export function phoneVoice(dur=4){ if (!ctx) return; const t0=T(), out=gain(), bp=filt('bandpass',1400,1.2); out.connect(bp); bp.connect(AU.sfx);
+  const base=150+Math.random()*90, o=osc('sawtooth',base), f1=filt('bandpass',700,6), f2=filt('bandpass',1700,8); o.connect(f1); o.connect(f2); f1.connect(out); f2.connect(out);
+  let t=t0; out.gain.setValueAtTime(0,t0); while (t<t0+dur){ const s=.07+Math.random()*.15; out.gain.setValueAtTime(0,t); out.gain.linearRampToValueAtTime(.18,t+s*.3); out.gain.linearRampToValueAtTime(0,t+s); f1.frequency.setValueAtTime(400+Math.random()*600,t); f2.frequency.setValueAtTime(1100+Math.random()*1200,t); o.frequency.setValueAtTime(base*(.85+Math.random()*.3),t); t+=s+(Math.random()<.18?.3:.02); }
+  o.start(t0); o.stop(t0+dur+.2); burst(AU.sfx,t0,'highpass',4000,1,.05,dur); }
+export function powerDown(){ if (!ctx) return; const t=T(), o=osc('sawtooth',380), g=gain(), f=filt('lowpass',900); o.connect(f); f.connect(g); g.connect(AU.sfx); o.frequency.setValueAtTime(380,t); o.frequency.exponentialRampToValueAtTime(30,t+1.6); env(g,t,.01,.14,1.2,.4); o.start(t); o.stop(t+1.8); clunk(1.4); }
+export function powerUp(){ if (!ctx) return; const t=T(); [0,.25,.55].forEach(d=>burst(AU.sfx,t+d,'bandpass',2200,3,.2,.04)); const o=osc('sawtooth',40), g=gain(), f=filt('lowpass',700); o.connect(f); f.connect(g); g.connect(AU.sfx); o.frequency.setValueAtTime(40,t); o.frequency.exponentialRampToValueAtTime(240,t+1.2); env(g,t,.2,.1,.8,.4); o.start(t); o.stop(t+1.6); }
+export function pant(){ if (!ctx) return; const t=T(); [0,.45].forEach((d,k)=>{ const n=noise(false), b=filt('bandpass',k?900:1300,1), g=gain(); n.connect(b); b.connect(g); g.connect(AU.sfx); env(g,t+d,.08,.07,.08,.18); n.start(t+d,Math.random()); n.stop(t+d+.4); }); }
+export function typeClick(){ if (!ctx) return; const t=T(); burst(AU.sfx,t,'bandpass',2500+Math.random()*1500,4,.06,.02); }
+export function crtOn(){ if (!ctx) return; const t=T(), o=osc('sine',9000), g=gain(); o.connect(g); g.connect(AU.sfx); env(g,t,.05,.015,.4,.5); o.start(t); o.stop(t+1); const d=osc('sine',60), dg=gain(); d.connect(dg); dg.connect(AU.sfx); env(dg,t,.01,.25,.05,.4); d.start(t); d.stop(t+.5); burst(AU.sfx,t,'bandpass',1800,.8,.12,.25); }
+export function squish(){ if (!ctx) return; const t=T(), n=noise(false), b=filt('bandpass',500,4), g=gain(); n.connect(b); b.connect(g); g.connect(AU.sfx); b.frequency.setValueAtTime(400,t); b.frequency.exponentialRampToValueAtTime(1600,t+.12); env(g,t,.005,.18,.03,.1); n.start(t,Math.random()); n.stop(t+.25); }
+export function stepS(wet, surf){
+  if (!ctx) return; const t=T(); const f = wet?1250 : surf==='carpet'?320 : surf==='concrete'?650 : surf==='vinyl'?1050 : 850, q = wet?3 : surf==='carpet'?.8 : 1.4;
+  burst(AU.sfx,t,'bandpass',f*(.85+Math.random()*.3),q, wet?.22 : surf==='carpet'?.11 : .17, surf==='carpet'?.09:.06);
+  if (surf!=='carpet') burst(AU.sfx,t+.012,'highpass',3200,1,.045,.02);
+  if (surf==='concrete') burst(AU.sfx,t+.02,'highpass',5000,1,.03,.05);
+  const o=osc('sine',62+Math.random()*20), og=gain(); o.connect(og); og.connect(AU.sfx); env(og,t,.002,.13,.01,.06); o.start(t); o.stop(t+.12);
+  if (wet) squish();
+}
+// ronzio dei neon, posizionato sulle lampade vicine
+const HUMS=[];
+export function setHum(i,x,z,a){
+  if (!ctx) return;
+  if (!HUMS[i]){ const p=pan(x,2.9,z,1.2,.1), o1=osc('sawtooth',100), o2=osc('sine',50), f=filt('bandpass',150,2), g=gain(0), cr=noise(), cf=filt('highpass',5000), cg=gain(0);
+    o1.connect(f); o2.connect(f); f.connect(g); g.connect(p); cr.connect(cf); cf.connect(cg); cg.connect(p); o1.start(); o2.start(); cr.start(); HUMS[i]={p,g,cg}; }
+  const h=HUMS[i], t=ctx.currentTime; if (h.p.positionX){ h.p.positionX.setTargetAtTime(x,t,.05); h.p.positionZ.setTargetAtTime(z,t,.05); }
+  h.g.gain.setTargetAtTime(a*.05,t,.03); h.cg.gain.setTargetAtTime(a>0&&a<.9?.02:0,t,.02);
+}
+// ================= COLONNA SONORA GENERATIVA =================
+const MUS={ next:3, pulse:0 };
+const CH=[[55,58.27,82.41],[49,51.91,73.42],[61.74,65.41,92.5],[46.25,49,69.3],[41.2,43.65,61.74]];
+function musBus(){ if (!AU.mus){ AU.mus=gain(0); AU.mus.connect(AU.master); const s=gain(.6); AU.mus.connect(s); s.connect(AU.rev); } return AU.mus; }
+function padChord(ch,dur,vol){ const t=T(), out=gain(), lp=filt('lowpass',300,1.5); lp.frequency.setValueAtTime(180,t); lp.frequency.linearRampToValueAtTime(820,t+dur*.5); lp.frequency.linearRampToValueAtTime(200,t+dur); lp.connect(out); out.connect(musBus());
+  ch.forEach(f=>[1,1.006,.4985].forEach(m=>{ const o=osc('sawtooth',f*m*2); o.connect(lp); o.start(t); o.stop(t+dur+.1); }));
+  out.gain.setValueAtTime(0.0001,t); out.gain.linearRampToValueAtTime(vol,t+dur*.42); out.gain.linearRampToValueAtTime(0.0001,t+dur); }
+function screech(ten){ const t=T(), d=3+Math.random()*2, f0=900+Math.random()*900, o=osc('sawtooth',f0), b=filt('bandpass',f0,12), g=gain(), lfo=osc('sine',5.5), lg=gain(f0*.012);
+  lfo.connect(lg); lg.connect(o.frequency); o.frequency.setValueAtTime(f0,t); o.frequency.linearRampToValueAtTime(f0*(1.06+ten*.1),t+d); o.connect(b); b.connect(g); g.connect(musBus());
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(.05+ten*.05,t+d*.7); g.gain.linearRampToValueAtTime(0.0001,t+d); o.start(t); o.stop(t+d+.1); lfo.start(t); lfo.stop(t+d+.1); }
+function drum(v){ const t=T(), o=osc('sine',72), g=gain(); o.connect(g); g.connect(musBus()); o.frequency.setValueAtTime(80,t); o.frequency.exponentialRampToValueAtTime(38,t+.3); env(g,t,.003,v,.02,.35); o.start(t); o.stop(t+.5); burst(musBus(),t,'lowpass',300,1,v*.4,.1); }
+export function musicTick(dt, ten, on){
+  if (!ctx) return; const bus=musBus(); bus.gain.setTargetAtTime(on?1:0, ctx.currentTime, .9);
+  if (!on) return;
+  MUS.next-=dt; if (MUS.next<=0){ MUS.next=lp_(13,5,ten)+Math.random()*4; padChord(CH[Math.floor(Math.random()*CH.length)], lp_(8,4.5,ten), .045+ten*.05); if (ten>.5 && Math.random()<.45) screech(ten); }
+  if (ten>.72){ MUS.pulse-=dt; if (MUS.pulse<=0){ MUS.pulse=lp_(1.05,.42,(ten-.72)/.28); drum(.22+ten*.22); } }
+}

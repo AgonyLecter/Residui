@@ -120,21 +120,21 @@ function shade(g,n,inner,outer){ g.globalCompositeOperation='source-atop'; const
 function dtex(c){ const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=ANISO; return t; }
 
 export function bloodTex(kind, seed, old){
-  const n=256, c=cv(n), g=c.getContext('2d'), r=mulberry32(seed); const col=old?'rgb(58,26,14)':'rgb(105,6,6)';
+  const n=256, c=cv(n), g=c.getContext('2d'), r=mulberry32(seed); const col=old?'rgb(50,22,12)':'rgb(74,3,3)';
   g.fillStyle=col; g.strokeStyle=col;
   if(kind==='pool'){
     for(let i=0;i<16;i++){ const a=r()*6.28, d=r()*42; blob(g,128+Math.cos(a)*d,128+Math.sin(a)*d,22+r()*30,r); }
     for(let i=0;i<45;i++){ const a=r()*6.28, d=62+r()*58; g.beginPath(); g.arc(128+Math.cos(a)*d,128+Math.sin(a)*d,1+r()*4.5,0,7); g.fill(); }
-    shade(g,n,old?'rgba(70,32,18,1)':'rgba(140,10,8,1)',old?'rgba(30,14,8,1)':'rgba(40,0,0,1)');
+    shade(g,n,old?'rgba(62,28,16,1)':'rgba(98,6,5,1)',old?'rgba(26,12,7,1)':'rgba(26,0,0,1)');
   } else if(kind==='trail'){
     let y=128; for(let x=18;x<238;x+=6){ y+=(r()-.5)*5; blob(g,x,y,12+r()*10+(x>200?8:0),r); }
     g.lineCap='round'; for(let k=0;k<6;k++){ g.lineWidth=1+r()*2.5; g.beginPath(); let yy=128+(r()-.5)*30; g.moveTo(10,yy); for(let x=10;x<246;x+=12){ yy+=(r()-.5)*3; g.lineTo(x,yy); } g.stroke(); }
-    shade(g,n,'rgba(120,8,6,1)','rgba(45,0,0,1)');
+    shade(g,n,'rgba(92,5,4,1)','rgba(30,0,0,1)');
   } else if(kind==='splat'){
     blob(g,128,110,26,r);
     for(let i=0;i<26;i++){ const a=r()*6.28, len=30+r()*80; g.lineWidth=2+r()*5; g.lineCap='round'; g.beginPath(); g.moveTo(128,110); g.lineTo(128+Math.cos(a)*len,110+Math.sin(a)*len*.8); g.stroke(); g.beginPath(); g.arc(128+Math.cos(a)*(len+6),110+Math.sin(a)*(len+6)*.8,2+r()*4,0,7); g.fill(); }
     for(let i=0;i<9;i++){ const x=90+r()*76, y0=110+r()*30, len=40+r()*100; g.lineWidth=2+r()*3; g.beginPath(); g.moveTo(x,y0); g.lineTo(x+(r()-.5)*3,Math.min(250,y0+len)); g.stroke(); g.beginPath(); g.arc(x,Math.min(248,y0+len),2.5+r()*1.5,0,7); g.fill(); }
-    shade(g,n,'rgba(130,10,8,1)','rgba(50,0,0,1)');
+    shade(g,n,'rgba(96,6,5,1)','rgba(32,0,0,1)');
   } else if(kind==='claw'){
     g.lineCap='round';
     for(let k=0;k<4;k++){ const x0=60+k*34, sk=(r()-.5)*20; g.strokeStyle='rgba(12,8,6,.95)'; g.lineWidth=7-k*.6; g.beginPath(); g.moveTo(x0,30); g.quadraticCurveTo(x0+18+sk,128,x0+8,230-k*12); g.stroke();

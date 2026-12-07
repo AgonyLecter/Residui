@@ -31,6 +31,67 @@ export const UPG = [
   { id:'foam',  name:'Detergente enzimatico', desc:'Pulisce anche i residui vicini', base:250, g:2.1, max:10 },
   { id:'prod',  name:'Premio produttività', desc:'Bonus se rimuovi tutti i residui', base:150, g:1.9, max:15 },
   { id:'crew',  name:'Squadra diurna', desc:'Subappalto: guadagno passivo, anche quando non giochi', base:200, g:1.55, max:50 },
+  { id:'stam',  name:'Allenamento aziendale', desc:'Resistenza nella corsa (spingi la levetta fino in fondo)', base:60, g:1.8, max:10 },
+  { id:'map',   name:'Planimetria', desc:'Mappa del settore sullo schermo', base:300, g:6, max:2 },
+];
+
+// ===== COMMESSE DEL TURNO (bonus) =====
+export const CONTRACTS = [
+  { id:'org',    t:n=>`Rimuovi ${n} residui organici`, n:[2,4], w:1 },
+  { id:'wall',   t:n=>`Rimuovi ${n} schizzi dalle pareti`, n:[2,4], w:1 },
+  { id:'fast',   t:n=>`Rimuovi ${n} residui nei primi 30 secondi`, n:[3,5], w:1 },
+  { id:'all',    t:()=>'Rimuovi tutti i residui del settore', w:.7 },
+  { id:'margin', t:n=>`Rientra con almeno ${n} secondi di margine`, n:[12,25], w:1 },
+  { id:'walk',   t:()=>'Non correre per tutto il turno', w:.8 },
+  { id:'streak', t:()=>'Rimuovi 3 residui in meno di 12 secondi', w:.9 },
+  { id:'phone',  t:()=>'Rispondi al telefono che squilla', w:.6 },
+];
+
+// ===== TELEFONATE =====
+export const PHONE = [
+  '…pronto? Sono ancora qui dentro. Non trovo l\'uscita. Le luci si spengono una alla volta. C\'è qualcuno che…',
+  'Meridian, servizio clienti. Il cliente ha fame. Il cliente ha sempre fame. Grazie per la collaborazione.',
+  '(un respiro lento) …ti vedo. Sei quello con il mocio.',
+  'Amore? Il colloquio è finito ma la porta non si apre. Richiamami appena senti questo messaggio.',
+  'Qui è il dipendente #0031. Se hai risposto, sei ancora vivo. Bene. Conta le sedie. Non fidarti dell\'interfono.',
+  '(nessuna voce. solo qualcosa che mastica, vicinissimo al microfono)',
+  'Ufficio Personale. Le ricordiamo che il colloquio serale è confermato per le 22:00. Non serve portare nulla.',
+  'Non pulire l\'ufficio in fondo a sinistra. Lascialo sporco. Così lui non entra. …credo.',
+];
+
+// ===== VALUTAZIONI DEL PERSONALE (ognuna +3% al compenso) =====
+export const ACH = [
+  { id:'s1',   n:'Primo turno', d:'Completa il tuo primo turno.', c:s=>s.shifts>=1 },
+  { id:'s10',  n:'Affidabile', d:'Completa 10 turni.', c:s=>s.shifts>=10 },
+  { id:'s50',  n:'Veterano notturno', d:'Completa 50 turni.', c:s=>s.shifts>=50 },
+  { id:'s150', n:'Parte dell\'arredamento', d:'Completa 150 turni.', c:s=>s.shifts>=150 },
+  { id:'c100', n:'Mano ferma', d:'Rimuovi 100 residui.', c:s=>s.stats.cleaned>=100 },
+  { id:'c1k',  n:'Stomaco di ferro', d:'Rimuovi 1.000 residui.', c:s=>s.stats.cleaned>=1000 },
+  { id:'full', n:'Impeccabile', d:'Pulisci un settore al 100%.', c:s=>s.stats.full>=1 },
+  { id:'f25',  n:'Perfezionista', d:'Pulisci 25 settori al 100%.', c:s=>s.stats.full>=25 },
+  { id:'d1',   n:'Avvicendamento', d:'Non rientrare in tempo.', c:s=>s.deaths>=1 },
+  { id:'d10',  n:'Sostituibile', d:'Non rientrare in tempo 10 volte.', c:s=>s.deaths>=10 },
+  { id:'close',n:'Per un pelo', d:'Rientra con meno di 3 secondi.', c:s=>s.stats.close>=1 },
+  { id:'ph',   n:'Pronto?', d:'Rispondi al telefono negli uffici.', c:s=>s.stats.phone>=1 },
+  { id:'ph5',  n:'Centralino', d:'Rispondi a 5 telefonate.', c:s=>s.stats.phone>=5 },
+  { id:'i6',   n:'Curioso', d:'Trova 6 oggetti personali.', c:s=>s.items.length>=6 },
+  { id:'i12',  n:'Sai troppo', d:'Trova tutti gli oggetti personali.', c:s=>s.items.length>=12 },
+  { id:'k10',  n:'Contratto rispettato', d:'Completa 10 commesse.', c:s=>s.stats.contracts>=10 },
+  { id:'k50',  n:'Dipendente del mese', d:'Completa 50 commesse.', c:s=>s.stats.contracts>=50 },
+  { id:'secD', n:'Accesso riservato', d:'Sblocca il Settore D.', c:s=>s.unlocked.includes(3) },
+  { id:'secF', n:'Livello −3', d:'Sblocca il Settore F.', c:s=>s.unlocked.includes(5) },
+  { id:'file', n:'Declassificato', d:'Leggi tutti i fascicoli riservati.', c:s=>s.files.length>=6 },
+  { id:'end',  n:'Non tornare più', d:'Vedi il finale.', c:s=>s.ended },
+];
+
+// ===== FASCICOLI RISERVATI (si sbloccano con i crediti) =====
+export const FILES = [
+  { cost:800, t:'MER-0001 · Atto costitutivo', b:'Meridian Servizi Integrati viene fondata nel 1891 come "Compagnia Meridiana di Approvvigionamento". Oggetto sociale: "fornitura continuativa di nutrimento a un singolo cliente privato". Nessun nome del cliente compare negli atti. Al suo posto, un simbolo disegnato a mano: un cerchio con sette punti.' },
+  { cost:6000, t:'MER-0114 · Procedura notturna', b:'1. Il personale di pulizia rimuove i residui del pasto precedente.\n2. Il personale rientra nel locale di servizio. La porta si blocca.\n3. I candidati vengono accompagnati negli uffici.\n4. Il cliente viene liberato dal Livello −3.\n5. Il cliente non entra mai in un ambiente sporco. Non sappiamo perché. Non vogliamo saperlo.' },
+  { cost:40000, t:'MER-0377 · Il Commensale', b:'Denominazione interna del cliente: "il Commensale". Altezza stimata 2,7 m. Sette organi visivi. Percepisce lo scorrere del tempo con precisione assoluta: si muove esattamente allo scadere del turno, mai un secondo prima. In 133 anni non ha mai mangiato un addetto alle pulizie entro l\'orario. Mai uno fuori orario è sopravvissuto.' },
+  { cost:250000, t:'MER-0890 · Diario del dipendente #0031', b:'Giorno 12. Ho trovato il modo di restare dentro dopo il tempo. Mi sono nascosto nell\'armadio del Settore C. L\'ho visto mangiare. Non mastica. Assaggia. Sceglie. Ha guardato verso l\'armadio. Ha deciso che non ero pronto.\nGiorno 13. Mi hanno dato il badge di un altro. Dicono che non sono mai esistito.' },
+  { cost:1600000, t:'MER-1205 · Clausola di rinnovo', b:'Il contratto con il cliente si rinnova automaticamente finché almeno un addetto pulisce gli uffici ogni notte. Se la pulizia si interrompe per tre notti consecutive, il cliente "provvederà personalmente all\'approvvigionamento". Il Consiglio raccomanda di non far mai mancare il personale.' },
+  { cost:9000000, t:'MER-0000 · Nota del Consiglio', b:'Ogni addetto alle pulizie è assunto per un unico motivo: essere pronto. Il Commensale lo osserva dalla prima notte. Il compenso, le forniture, l\'anzianità servono a una cosa sola: farlo restare. Quando sarà pronto, non verrà mangiato. Verrà promosso.\n\nI fascicoli successivi non esistono.' },
 ];
 
 export const TOOLS = ['Mocio di cotone','Mocio industriale','Lavasciuga a spazzola','Idropulitrice enzimatica'];

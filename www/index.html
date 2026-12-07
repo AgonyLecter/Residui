@@ -47,7 +47,7 @@ body.rot #app{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90d
 #compass{position:relative;width:min(46vmax,420px);height:22px;margin:4px auto 0;border-top:1px solid rgba(255,255,255,.18);border-bottom:1px solid rgba(255,255,255,.08);background:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 20%,rgba(0,0,0,.35) 80%,transparent);overflow:hidden}
 #compass::after{content:'';position:absolute;left:50%;top:0;width:1px;height:100%;background:rgba(255,255,255,.4)}
 .cm{position:absolute;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#ff4433;box-shadow:0 0 6px #ff2211}
-.cm.ex{width:auto;height:auto;margin:-8px 0 0 -14px;border-radius:0;background:none;box-shadow:none;color:var(--grn);font-size:12px;text-shadow:0 0 6px #0f6}
+.cm.ex{width:auto;height:auto;margin:-8px 0 0 0;transform:translateX(-50%);white-space:nowrap;border-radius:0;background:none;box-shadow:none;color:var(--grn);font-size:12px;text-shadow:0 0 6px #0f6}
 #exitD{font-size:11px;color:var(--grn);margin-top:2px;text-shadow:0 0 4px #000}
 #cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,255,255,.55)}
 #ring{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;transform:rotate(-90deg)}
@@ -81,8 +81,25 @@ body.rot #app{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90d
   <button id="btnUse" class="hide">TERMINALE</button>
   <button id="btnClean" class="hide"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 2 9 14"/><path d="M5 14h8l1 3-2 5H6l-2-5z"/><path d="M7 17v5M10 17v5"/></svg>PULISCI</span></button>
   <div id="hint"></div>
+  <div id="con"></div>
+  <canvas id="mini" width="132" height="132" class="hide"></canvas>
+  <div id="stamW" class="hide"><div id="stam"></div></div>
+  <div id="cam" class="hide"><span class="rec">●</span> REC <span id="camTxt"></span></div>
+  <div id="hsub"></div>
   <div id="toasts"></div>
 </div>
+<style>
+#con{position:absolute;left:calc(14px + var(--sl));top:calc(74px + var(--st));font-size:12px;line-height:1.45;color:#bbb;text-shadow:0 0 4px #000;max-width:34vmax}
+#con .ok{color:var(--grn)}#con .ko{color:#777;text-decoration:line-through}
+#mini{position:absolute;right:calc(14px + var(--sr));top:calc(58px + var(--st));width:118px;height:118px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35)}
+#stamW{position:absolute;left:calc(20px + var(--sl));bottom:calc(14px + var(--sb));width:150px;height:4px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+#stam{height:100%;width:100%;background:linear-gradient(90deg,#c7a24a,#f4e2a8);transition:background .3s}
+#stam.low{background:#c0101c}
+#cam{position:absolute;left:50%;bottom:calc(10px + var(--sb));transform:translateX(-50%);font:12px 'Share Tech Mono',monospace;color:rgba(255,255,255,.75);letter-spacing:1px;text-shadow:0 0 3px #000;white-space:nowrap}
+#cam .rec{color:#ff2a20;animation:pulse .8s infinite alternate}
+#hsub{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);width:max-content;max-width:70vmax;text-align:center;font:clamp(14px,2vmax,19px)/1.35 'Share Tech Mono',monospace;color:#eee;text-shadow:0 0 6px #000,0 0 3px #000;opacity:0;transition:opacity .4s}
+#hsub.on{opacity:1}#hsub b{color:#ffd76a;font-weight:normal}
+</style>
 
 <!-- TERMINAL -->
 <style>

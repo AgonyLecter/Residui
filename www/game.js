@@ -667,8 +667,8 @@ function loadAssets(){
   const ld=new GLTFLoader(), tl=new THREE.TextureLoader();
   const get=u=>new Promise(r=>ld.load(u,g=>r(g),undefined,()=>r(null)));
   const tex=u=>new Promise(r=>tl.load(u,t=>r(t),undefined,()=>r(null)));
-  return Promise.all([get('models/hand_l.json'),get('models/hand_r.json'),get('models/head.json'),tex('models/head_col.jpg'),tex('models/head_nrm.jpg')]).then(([l,r,h,hc,hn])=>{
-    Object.assign(ASSETS,{ handL:l, handR:r, head:h, headCol:hc, headNrm:hn }); if (hc){ hc.colorSpace=THREE.SRGBColorSpace; hc.flipY=false; } if (hn) hn.flipY=false; });
+  return Promise.all([get('models/hand_l.json'),get('models/hand_r.json'),get('models/head.json'),tex('models/head_col.jpg'),tex('models/head_nrm.jpg'),get('models/creature.json')]).then(([l,r,h,hc,hn,cr])=>{
+    Object.assign(ASSETS,{ handL:l, handR:r, head:h, headCol:hc, headNrm:hn, beast:cr }); if (hc){ hc.colorSpace=THREE.SRGBColorSpace; hc.flipY=false; } if (hn) hn.flipY=false; });
 }
 const FINGERS={ thumb:['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip'],
   index:['index-finger-metacarpal','index-finger-phalanx-proximal','index-finger-phalanx-intermediate','index-finger-phalanx-distal','index-finger-tip'],
@@ -756,17 +756,17 @@ function buildBeast(){
   const body=new THREE.Group(); g.add(body);
   const prof=[[.0,.02],[.11,.0],[.125,.06],[.085,.18],[.065,.28],[.09,.4],[.13,.52],[.155,.66],[.16,.8],[.14,.9],[.08,.98],[.03,1.0]].map(([r,y])=>new THREE.Vector2(r,y));
   const tg=new THREE.LatheGeometry(prof,22); tg.scale(1.25,1,.62); organic(tg,.022,14,2,0,.5,0);
-  add(tg,skin,body);
+  add(tg,skin,body).userData.soft=1;
   const ribs=[];
-  for (let i=0;i<6;i++){ const y=.46+i*.08, r=[.1,.13,.15,.16,.155,.14][i]; [-1,1].forEach(sd=>{ const rb=add(new THREE.TorusGeometry(r,.009,5,12,PI*.55),skin,body,0,y,0,PI/2+.25,0,sd>0?-PI*.05:PI*.5+PI*.05); rb.scale.set(1.28,.66,1); ribs.push(rb); }); }
+  for (let i=0;i<6;i++){ const y=.46+i*.08, r=[.1,.13,.15,.16,.155,.14][i]; [-1,1].forEach(sd=>{ const rb=add(new THREE.TorusGeometry(r,.009,5,12,PI*.55),skin,body,0,y,0,PI/2+.25,0,sd>0?-PI*.05:PI*.5+PI*.05); rb.scale.set(1.28,.66,1); rb.userData.soft=1; ribs.push(rb); }); }
   for (let i=0;i<13;i++){ const y=.04+i*.075, r=prof.reduce((a,p,k)=>p.y<=y?p.x:a,.1); const sp=add(new THREE.ConeGeometry(.022-i*.0007,.09+Math.sin(i*.7)*.05,6),bone,body,0,y,-r*.72-.015,-PI/2+.55,0,0); sp.scale.z=.7; }
-  [-1,1].forEach(s=>{ const sb=add(new THREE.SphereGeometry(.1,10,8),dark,body,s*.12,.8,-.11,0,s*.3,0); sb.scale.set(1,1.3,.35); });
+  [-1,1].forEach(s=>{ const sb=add(new THREE.SphereGeometry(.1,10,8),dark,body,s*.12,.8,-.11,0,s*.3,0); sb.scale.set(1,1.3,.35); sb.userData.soft=1; });
   // collo + testa
   const neck=new THREE.Group(); neck.position.set(0,.97,.03); body.add(neck);
-  add(boneGeo(.34,.06,.045,10,.008,4),skin,neck);
+  add(boneGeo(.34,.06,.045,10,.008,4),skin,neck).userData.soft=1;
   for (let i=0;i<5;i++) add(new THREE.ConeGeometry(.016,.06,5),bone,neck,0,.04+i*.065,-.05,-PI/2+.6,0,0);
   const head=new THREE.Group(); head.position.set(0,.34,0); head.scale.setScalar(1.45); neck.add(head);
-  const cr=new THREE.SphereGeometry(.15,20,14); cr.scale(1,.82,1.45); organic(cr,.012,22,7); add(cr,skin,head,0,.03,-.17);
+  const cr=new THREE.SphereGeometry(.15,20,14); cr.scale(1,.82,1.45); organic(cr,.012,22,7); add(cr,skin,head,0,.03,-.17).userData.soft=1;
   for (let i=0;i<6;i++) add(new THREE.ConeGeometry(.015,.1-i*.01,5),bone,head,0,.1-i*.012,-.06-i*.05,-PI/2-.5,0,0);
   // fosse oculari vuote con riflesso (tapetum) in coppie
   const eg=new THREE.SphereGeometry(.0105,8,6);
@@ -791,7 +791,14 @@ function buildBeast(){
     return L; };
   const arms=[limb(.8,.88,.07,.048,.03,true), limb(.8,.88,.07,.048,.03,true)];
   const legs=[limb(.62,.66,.09,.058,.034,false), limb(.62,.66,.09,.058,.034,false)];
+  [...arms,...legs].forEach(L=>{ L.up.userData.soft=L.lo.userData.soft=L.jn.userData.soft=1; });
   Object.assign(BEAST, { g, body, neck, head, petals, ribs, arms, legs, eyeMat, jaw:petals[0] });
+  // modello 3D vero: superficie unica con scheletro (models/creature.json, generato da tools/gen_beast.py)
+  if (ASSETS.beast){
+    const sc=ASSETS.beast.scene, bones={}; let sm=null; sc.traverse(o=>{ if (o.isSkinnedMesh) sm=o; if (o.isBone) bones[o.name]=o; });
+    if (sm){ const mat=skin.clone(); mat.vertexColors=true; mat.bumpScale=1.2; sm.material=mat; sm.castShadow=true; sm.frustumCulled=false; g.add(sc);
+      g.traverse(o=>{ if (o.userData.soft){ o.visible=false; o.castShadow=false; } });
+      BEAST.sk={ sm, mat, bones, b:['body','neck','head'].map(n=>bones[n]), limbs:[['armL',arms[0]],['armR',arms[1]],['legL',legs[0]],['legR',legs[1]]].map(([n,L])=>[bones[n+'_up'],bones[n+'_lo'],bones[n+'_hand'],L]) }; } }
 }
 function ik2(L){
   const R=L.root; _bv1.subVectors(L.tgt,R); let d=_bv1.length(); const mx=(L.a+L.b)*.995; if (d>mx){ _bv1.multiplyScalar(mx/d); d=mx; } d=Math.max(d,.05); _bv1.divideScalar(d);
@@ -843,6 +850,10 @@ function animBeast(dt, mode){
   B.legs.forEach((L,i)=>{ const s=i?1:-1; L.root.set(s*.15,.02,-.02).applyMatrix4(B.body.matrix);
     let [x,y,z] = moving ? foot(2+i, s*.36, -.72) : [s*.36,0,-.72];
     L.tgt.set(lerp(x,s*.26,r), lerp(y+.11,.1,r), lerp(z,-.1,r)); L.pole.set(s*.9, lerp(1.8,.7,r), lerp(-.4,-1.4,r)); ik2(L); });
+  if (B.sk){ const k=B.sk; B.neck.updateMatrix(); B.head.updateMatrix(); _hm.copy(B.body.matrix); _hm.decompose(k.b[0].position,k.b[0].quaternion,k.b[0].scale);
+    _hm.multiply(B.neck.matrix); _hm.decompose(k.b[1].position,k.b[1].quaternion,k.b[1].scale); _hm.multiply(B.head.matrix); _hm.decompose(k.b[2].position,k.b[2].quaternion,k.b[2].scale);
+    for (const [u,l,h,L] of k.limbs){ u.position.copy(L.up.position); u.quaternion.copy(L.up.quaternion); l.position.copy(L.lo.position); l.quaternion.copy(L.lo.quaternion); h.position.copy(L.hand.position); h.quaternion.copy(L.hand.quaternion); }
+    k.mat.emissiveIntensity=.7+Math.sin(t*3.1)*.3; }
   // altezza testa per gli altri sistemi
   B.head.getWorldPosition(_bv1); B.headY=_bv1.y-g.position.y;
   // riflesso oculare: solo dentro il cono della torcia

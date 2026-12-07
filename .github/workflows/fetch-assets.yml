@@ -1,0 +1,39 @@
+name: Fetch CC0 assets
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'list | get'
+        required: true
+        default: list
+      models:
+        description: 'Poly Haven model ids (spazio)'
+        required: false
+        default: ''
+      textures:
+        description: 'Poly Haven texture ids (spazio)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - name: Fetch
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+          MODELS: ${{ github.event.inputs.models }}
+          TEXTURES: ${{ github.event.inputs.textures }}
+        run: python3 tools/fetch_assets.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A tools www
+          git commit -m "Asset CC0 ($MODE)" || echo nothing
+          git push
+        env:
+          MODE: ${{ github.event.inputs.mode }}

@@ -82,6 +82,15 @@ export const ACH = [
   { id:'secF', n:'Livello −3', d:'Sblocca il Settore F.', c:s=>s.unlocked.includes(5) },
   { id:'file', n:'Declassificato', d:'Leggi tutti i fascicoli riservati.', c:s=>s.files.length>=6 },
   { id:'end',  n:'Non tornare più', d:'Vedi il finale.', c:s=>s.ended },
+  { id:'tp4',  n:'Registratore', d:'Trova 4 nastri.', c:s=>(s.tapes||[]).length>=4 },
+  { id:'tp16', n:'Tutte le voci', d:'Trova tutti i 16 nastri.', c:s=>(s.tapes||[]).length>=16 },
+  { id:'wr5',  n:'Leggere i muri', d:'Trova 5 scritte sui muri.', c:s=>(s.writs||[]).length>=5 },
+  { id:'wrA',  n:'Vernice rossa', d:'Trova tutte le scritte sui muri.', c:s=>(s.writs||[]).length>=14 },
+  { id:'eg3',  n:'Occhio attento', d:'Fai 3 scoperte nascoste.', c:s=>(s.eggs||[]).length>=3 },
+  { id:'egA',  n:'Niente ti sfugge', d:'Fai tutte le scoperte nascoste.', c:s=>(s.eggs||[]).length>=10 },
+  { id:'eTrue',n:'Riconoscimento', d:'Vedi il finale vero.', c:s=>(s.endings||[]).includes('vero') },
+  { id:'eRes', n:'Lettera di dimissioni', d:'Licenziati a modo tuo.', c:s=>(s.endings||[]).includes('dimissioni') },
+  { id:'eAll', n:'Fine del contratto', d:'Vedi tutti i finali.', c:s=>(s.endings||[]).length>=3 },
 ];
 
 // ===== FASCICOLI RISERVATI (si sbloccano con i crediti) =====
@@ -143,6 +152,20 @@ export const MSG = [
     body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nlei è stato selezionato per una valutazione di avanzamento di carriera.\n\nLa valutazione si svolgerà durante un colloquio serale nel Settore B, dopo l'orario di lavoro. Non serve portare nulla.\n\nCi pensiamo noi a tutto.` },
   { id:'x31c', gl:true, end:true, when:s=>s.items.length>=12, from:'██████ (#0031)', subj:'adesso lo sai',
     body:()=>`hai trovato tutto quello che ho nascosto.\n\nnon possiamo ucciderlo. nessuno ci è riuscito. ma mangia solo se qualcuno pulisce: nessun candidato entra in un ufficio sporco.\n\nse il custode non torna, la porta non si apre più.\n\noppure si apre lo stesso. non lo so. io non sono tornato a vedere.` },
+  { id:'tape1', when:s=>(s.tapes||[]).length>=1, from:'Archivio Meridian', subj:'Supporti magnetici non autorizzati',
+    body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nci risulta che lei abbia prelevato un nastro magnetico dagli uffici.\n\nI nastri sono proprietà aziendale. Ascoltarli non rientra nelle sue mansioni.\n\nLi archivi e dimentichi il contenuto.` },
+  { id:'writ', when:s=>(s.writs||[]).length>=2, from:'Manutenzione', subj:'Vandalismo',
+    body:()=>`Sono state segnalate scritte sui muri degli uffici.\n\nLa vernice rossa non è in dotazione al personale delle pulizie. Non sappiamo da dove provenga.\n\nNon è necessario rimuoverle. Si rimuovono da sole entro il turno successivo.` },
+  { id:'night5', when:s=>s.shifts>=5, from:'Supervisione Notturna', subj:'Variazione del protocollo',
+    body:()=>`A partire da questa settimana il cliente potrà muoversi negli uffici anche durante l'orario di pulizia.\n\nSe il TRACK-7 segnala movimento, resti immobile. Non corra. Non illumini.\n\nLe ricordiamo che il cliente non distingue tra personale e residui.` },
+  { id:'x31d', gl:true, when:s=>(s.tapes||[]).length>=8, from:'██████ (#0031)', subj:'i nastri',
+    body:()=>`li hai trovati. metà.\n\nnon li ho lasciati io, non tutti. alcuni li ha lasciati lei. vuole che qualcuno ascolti.\n\ncerca gli altri nei settori più in basso. quando li avrai tutti, non scappare la prossima volta che resti fuori.` },
+  { id:'ego', when:s=>s.deaths>=3, from:'Ufficio Personale', subj:'Il suo fascicolo',
+    body:s=>`Gentile Dipendente #${pad(s.emp)},\n\ncon la presente la informiamo che il suo predecessore #${pad(s.emp-1)} ha lasciato effetti personali nell'armadietto.\n\nPuò tenerli. Erano della sua taglia.` },
+  { id:'sup', when:s=>(s.tapes||[]).includes(8), from:'Supervisione Notturna', subj:'Precisazione',
+    body:()=>`La Supervisione Notturna è presidiata ventiquattro ore su ventiquattro da personale qualificato.\n\nLa Supervisione Notturna è presidiata ventiquattro ore su ventiquattro da personale qualificato.\n\nLa Supervisione Notturna è presidiata ventiquattro ore su ventiquattro da personale` },
+  { id:'truth', gl:true, when:s=>(s.tapes||[]).length>=16 && s.files.length>=6, from:'#0031 · #0032 · #0033 · #0034 · …', subj:'siamo noi',
+    body:s=>`hai ascoltato tutti. hai letto tutto.\n\nla bestia non è un animale. è fatta di quello che resta. di noi. ogni addetto che non è rientrato è diventato una parte di lei.\n\nadesso ti conosce. la prossima volta che la porta si chiude con te fuori, NON SCAPPARE. lasciala avvicinare.\n\nti riconoscerà.\n\n— tutti, #0031–#${pad(s.emp-1)}` },
 ];
 
 // ===== OGGETTI RINVENUTI =====

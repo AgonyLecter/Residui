@@ -154,3 +154,46 @@ export function bloodTex(kind, seed, old){
 
 // testo su canvas (cartelli, poster, schermo CRT)
 export function textCanvas(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=ANISO; return { t, c }; }
+
+// ===== SANGUE 2.0: mappa di altezza → colore per spessore + normal map (sangue spesso e lucido) =====
+const sm_=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+export function bloodTex2(kind, seed, size, old){
+  const r=mulberry32(seed), S=size/256;
+  const hc=document.createElement('canvas'); hc.width=hc.height=size; const g=hc.getContext('2d');
+  g.fillStyle='#000'; g.fillRect(0,0,size,size); g.globalCompositeOperation='lighter';
+  const ell=(x,y,rx,ry,rot,a)=>{ g.save(); g.translate(x*S,y*S); g.rotate(rot); g.scale(1,Math.max(.05,ry/rx)); const gr=g.createRadialGradient(0,0,0,0,0,rx*S); gr.addColorStop(0,`rgba(255,255,255,${a})`); gr.addColorStop(.6,`rgba(255,255,255,${a*.7})`); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.beginPath(); g.arc(0,0,rx*S,0,7); g.fill(); g.restore(); };
+  const dot=(x,y,rad,a)=>ell(x,y,rad,rad,0,a);
+  if (kind==='pool'){
+    for (let i=0;i<24;i++){ const a=r()*6.28, d=Math.pow(r(),.7)*42; dot(128+Math.cos(a)*d,128+Math.sin(a)*d,16+r()*30,.42); }
+    for (let k=0;k<5;k++){ const a=r()*6.28, len=35+r()*55, w=7+r()*6; let x=128+Math.cos(a)*30, y=128+Math.sin(a)*30, aa=a; for (let t=0;t<1;t+=.04){ aa+=(r()-.5)*.3; x+=Math.cos(aa)*len*.04; y+=Math.sin(aa)*len*.04; dot(x,y,w*(1-t*.7),.42); } dot(x,y,w*.6,.5); }
+    for (let i=0;i<80;i++){ const a=r()*6.28, d=52+Math.pow(r(),.8)*72, s=(1+r()*4)*(1-(d-52)/90); ell(128+Math.cos(a)*d,128+Math.sin(a)*d,s*(1.4+r()),s,a,.85); }
+  } else if (kind==='splat'){
+    for (let i=0;i<12;i++) dot(128+(r()-.5)*34,108+(r()-.5)*30,12+r()*16,.5);
+    for (let i=0;i<110;i++){ const a=r()*6.28, d=18+Math.pow(r(),.65)*105, s=Math.max(.6,(1+r()*4)*(1-d/140)); ell(128+Math.cos(a)*d,108+Math.sin(a)*d*.85,s*(1.3+d/38),s,a,.85); }
+    for (let k=0;k<9;k++){ const x=98+r()*60, y0=104+r()*34, len=40+r()*105, w=1.6+r()*2.6; let xx=x; for (let t=0;t<=1;t+=.015){ xx+=(r()-.5)*.5; dot(xx,y0+t*len,w*(1-t*.45),.55); } dot(xx,y0+len+1,w*1.5,.85); }
+  } else {
+    let y=128; for (let x=6;x<250;x+=2.5){ y+=(r()-.5)*2.2; dot(x,y,9+5*Math.sin(x*.045+seed)+(x<46?9:0)*(1-x/46),.3); }
+    for (let k=0;k<6;k++){ let yy=128+(r()-.5)*26; const a=.35+r()*.3; for (let x=8;x<248;x+=1.6){ yy+=(r()-.5)*.7; dot(x,yy,1.4+r()*.6,a); } }
+    for (let i=0;i<50;i++){ const x=r()*256, yy=128+(r()-.5)*80; ell(x,yy,2+r()*3,1+r()*1.6,r()*6,.75); }
+  }
+  g.globalCompositeOperation='source-over';
+  const hd=g.getImageData(0,0,size,size).data, N=size*size, H=new Float32Array(N);
+  for (let i=0;i<N;i++) H[i]=Math.min(1,hd[i*4]/255);
+  const c=document.createElement('canvas'); c.width=c.height=size; const cg=c.getContext('2d'), img=cg.createImageData(size,size), d=img.data;
+  for (let yy=0;yy<size;yy++) for (let xx=0;xx<size;xx++){
+    const i=yy*size+xx, h=H[i], a=sm_(.1,.19,h); if (a<=0) continue;
+    const th=sm_(.19,.9,h), ring=sm_(.1,.16,h)*(1-sm_(.16,.3,h)), n=fbm(xx/size*7,yy/size*7,7,3)-.5, sp=(hash(xx,yy)-.5)*.08;
+    let R,G_,B; if (old){ R=lerp(86,38,th); G_=lerp(40,17,th); B=lerp(24,10,th); } else { R=lerp(150,58,th); G_=lerp(12,2,th); B=lerp(10,3,th); }
+    const k=1-.42*ring+n*.3+sp; d[i*4]=R*k; d[i*4+1]=G_*k; d[i*4+2]=B*k; d[i*4+3]=a*255;
+    H[i]=sm_(.08,.95,h);
+  }
+  cg.putImageData(img,0,0);
+  const map=new THREE.CanvasTexture(c); map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=ANISO;
+  const normal=new THREE.CanvasTexture(normalMap(H,size,old?2.5:6)); normal.anisotropy=ANISO;
+  return { map, normal };
+}
+// pelle della creatura: nera, umida, venata
+export function texSkin(size){
+  return pack(gen(size,(u,v,o)=>{ const n=fbm(u*8,v*8,8,5), vein=Math.abs(fbm(u*3,v*3,3,5,NZ2)-.5), vv=vein<.025?1-vein/.025:0, k=26+n*30;
+    o[0]=k*.85+vv*40; o[1]=k*.5; o[2]=k*.5+vv*6; o[3]=n*1.2+vv*.8; }),3);
+}

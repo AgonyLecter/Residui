@@ -42,7 +42,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add -A tools www
+          git add -A tools www; git add -f tools/sfxcand tools/oga 2>/dev/null || true
           git commit -m "Asset CC0 ($MODE)" || echo nothing
           git push
         env:

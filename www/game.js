@@ -924,7 +924,7 @@ function buildTool(t){
     const tip=new THREE.Object3D(); tip.position.set(0,.01,-.71); g.add(tip); g.userData.tip=tip;
     g.position.set(.25,-.27,-.52); g.scale.setScalar(.85);
   }
-  if (t<3) gloveOn(g,0,-.34,0); else gloveOn(g,0,-.1,.075,.3);
+  if (t<3) gloveOn(g,0,-.44,0); else gloveOn(g,0,-.1,.075,.3);
   g.traverse(o=>{ if (o.isMesh){ o.castShadow=false; o.receiveShadow=false; } });
   g.userData.base=[g.position.x,g.position.y,g.position.z]; g.userData.rot=[g.rotation.x,g.rotation.y,g.rotation.z];
   return g;
@@ -1815,12 +1815,17 @@ function gloveOn(parent,x,y,z,rx=0){
   const gg=new THREE.Group(); gg.position.set(x,y,z); gg.rotation.x=rx; parent.add(gg);
   const h=makeHand('r', rubberMat()); if (!h) return gg;
   // impugnatura: asse del manico = Y locale; dita che avvolgono verso -X, dorso verso la camera (+Z)
-  gg.add(h.root); placeHand(h,_bv4.set(.07,-.012,.03),new THREE.Vector3(-1,0,-.35),new THREE.Vector3(.3,0,1)); poseHand(h,FIST,-.5,0);
-  // centra il pugno sull'asse del manico (misurato sulle ossa in posa)
-  gg.updateMatrixWorld(true); const c=new THREE.Vector3(), v=new THREE.Vector3(); ['index-finger-phalanx-proximal','middle-finger-phalanx-proximal','index-finger-phalanx-distal','middle-finger-phalanx-distal'].forEach(n=>{ h.B[n].getWorldPosition(v); gg.worldToLocal(v); c.add(v); }); c.multiplyScalar(.25);
-  h.root.position.x-=c.x; h.root.position.z-=c.z;
-  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.033,.037,.07,20), rubberMat()); cuff.position.set(.105,-.012,.045); cuff.rotation.z=PI/2; cuff.rotation.y=-.3; gg.add(cuff);
-  const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.3,20), sleeveMat()); sl.position.set(.27,-.012,.1); sl.rotation.z=PI/2; sl.rotation.y=-.3; gg.add(sl);
+  gg.add(h.root); placeHand(h,_bv4.set(0,0,0),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,0,1)); poseHand(h,FIST,-.5,0);
+  // allinea il pugno al manico misurando le ossa in posa: asse nocche -> Y, centro della presa sull'asse, dorso verso la camera
+  const P=n=>{ const v=new THREE.Vector3(); gg.updateMatrixWorld(true); h.B[n].getWorldPosition(v); return gg.worldToLocal(v); };
+  const ctr=()=>{ const c=new THREE.Vector3(); ['index','middle','ring','pinky'].forEach(f=>{ c.add(P(f+'-finger-phalanx-proximal')).add(P(f+'-finger-phalanx-distal')); }); return c.multiplyScalar(1/8); };
+  const rotAbout=(q,c)=>{ h.root.quaternion.premultiply(q); h.root.position.sub(c).applyQuaternion(q).add(c); };
+  { const a=P('index-finger-phalanx-proximal').sub(P('pinky-finger-phalanx-proximal')).normalize(); rotAbout(new THREE.Quaternion().setFromUnitVectors(a,new THREE.Vector3(0,1,0)), ctr()); }
+  { const c=ctr(), w=P('wrist'), d=w.sub(c); d.y=0; d.normalize(); const want=new THREE.Vector3(.9,0,.45).normalize(); const ang=Math.atan2(d.x,d.z)-Math.atan2(want.x,want.z); rotAbout(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-ang), c); }
+  { const c=ctr(); h.root.position.x-=c.x; h.root.position.z-=c.z; h.root.position.y-=c.y; }
+  { const w=P('wrist'), c=ctr(), dir=w.clone().sub(c).normalize(), up=new THREE.Vector3(0,1,0);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.031,.037,.08,20), rubberMat()); cuff.position.copy(w).addScaledVector(dir,.03); cuff.quaternion.setFromUnitVectors(up,dir); gg.add(cuff);
+    const sl=new THREE.Mesh(new THREE.CylinderGeometry(.044,.05,.34,20), sleeveMat()); sl.position.copy(w).addScaledVector(dir,.23); sl.quaternion.setFromUnitVectors(up,dir); gg.add(sl); }
   gg.traverse(o=>{ if (o.isMesh){ o.renderOrder=2; o.castShadow=false; } });
   return gg; }
 

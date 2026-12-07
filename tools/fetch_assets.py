@@ -55,7 +55,10 @@ if mode == 'sfx':
             page = get(url).decode('utf-8', 'ignore')
         except Exception as e:
             print('ERR', key, e); continue
-        if key == list(Q)[0]: pathlib.Path('tools/sfxcand/debug.html').write_text(page[:200000], encoding='utf-8')
+        if key == list(Q)[0]:
+            hits = [page[max(0,m.start()-250):m.end()+40] for m in re.finditer(r'previews/[0-9]+/[0-9_]+-[lh]q\.mp3', page)][:3]
+            print('DEBUG len', len(page), 'mp3 hits', len(re.findall(r'-[lh]q\.mp3', page)))
+            for h in hits: print('DEBUG', h.replace('\n',' '))
         players = re.findall(r'<div[^>]*class="bw-player[^"]*"[^>]*>', page)
         n = 0
         for p in players:

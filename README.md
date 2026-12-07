@@ -1,1 +1,20 @@
-# Residui
+# RESIDUI
+
+Incrementale horror in prima persona per telefono. Sei stato assunto da Meridian Servizi Integrati per pulire degli uffici di notte. Pulisci i residui, torna nello stanzino, chiudi la porta prima che il tempo finisca. Non chiederti cosa sono i residui.
+
+**[⬇ Scarica l'APK per Android](https://github.com/AgonyLecter/residui/releases/latest/download/Residui.apk)**
+
+## Cosa c'è dentro
+- 3D in tempo reale (Three.js): ombre dalla torcia, bloom, grana, aberrazione cromatica, livelli generati a ogni turno
+- 6 settori, 9 forniture, 4 attrezzi, guadagno passivo anche offline
+- Filmato iniziale, finale con titoli di coda, 12 oggetti da ritrovare, posta aziendale e messaggi non autorizzati
+- Audio interamente sintetizzato, niente file esterni
+- Su Android: schermo intero orizzontale, vibrazioni, notifiche, funziona offline
+
+## Struttura
+- `www/`: il gioco (HTML5 + moduli JavaScript)
+- `android/`: app Android che lo avvolge e lo serve offline
+- `tools/offline.py`: sostituisce i CDN con file locali per l'APK
+- `.github/workflows/build-apk.yml`: a ogni push su `main` compila l'APK e lo pubblica nelle Release
+
+Creato da AgonyApp

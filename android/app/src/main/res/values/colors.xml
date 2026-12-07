@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rs_black">#FF040404</color>
+    <color name="rs_blood">#FFA5130F</color>
+    <color name="rs_icon_bg">#FF0A0C0B</color>
+</resources>

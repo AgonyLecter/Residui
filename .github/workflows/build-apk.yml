@@ -1,0 +1,66 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Three.js e font dentro l'app (gioco offline)
+        run: |
+          npm pack three@0.170.0 --silent
+          tar xzf three-0.170.0.tgz
+          mkdir -p www/lib/three/build www/lib/three/examples/jsm www/fonts
+          cp package/build/three.module.js www/lib/three/build/
+          cp -r package/examples/jsm/postprocessing package/examples/jsm/shaders package/examples/jsm/utils www/lib/three/examples/jsm/
+          curl -fsSL -o www/fonts/VT323-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf
+          curl -fsSL -o www/fonts/ShareTechMono-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf
+          python3 tools/offline.py
+          du -sh www; ls -la www www/fonts
+
+      - name: Compila APK
+        working-directory: android
+        run: gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+
+      - name: Prepara file
+        run: cp android/app/build/outputs/apk/release/app-release.apk Residui.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Residui-apk
+          path: Residui.apk
+
+      - name: Pubblica release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: RESIDUI v1.0.${{ github.run_number }}
+          make_latest: true
+          files: Residui.apk
+          body: |
+            Scarica **Residui.apk** qui sotto e aprilo sul telefono per installarlo.
+            Se Android lo chiede, consenti l'installazione da questa fonte.
+            Le versioni nuove si installano sopra la vecchia senza perdere i progressi.
+
+            Creato da AgonyApp

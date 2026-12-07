@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- alone della lampada -->
+    <path android:fillColor="#FF2A1A" android:fillAlpha="0.22" android:pathData="M54,30m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0"/>
+    <!-- telaio -->
+    <path android:fillColor="#2A2D30" android:pathData="M35,35h38v41h-38z"/>
+    <!-- porta di metallo -->
+    <path android:fillColor="#5D646A" android:pathData="M38,38h32v38h-32z"/>
+    <path android:fillColor="#727A81" android:pathData="M38,38h32v2h-32z"/>
+    <path android:fillColor="#4A5055" android:pathData="M41,42h26v14h-26z"/>
+    <path android:fillColor="#4A5055" android:pathData="M41,59h26v14h-26z"/>
+    <!-- cartello giallo e nero -->
+    <path android:fillColor="#E0B81A" android:pathData="M45,46h18v6h-18z"/>
+    <path android:fillColor="#111111" android:pathData="M46,46h2l-2,6zM51,46h2l-2,6zM56,46h2l-2,6zM61,46h2l-2,6z"/>
+    <!-- maniglia -->
+    <path android:fillColor="#B7BEC4" android:pathData="M63,62h3v6h-3z"/>
+    <!-- graffi -->
+    <path android:strokeColor="#1A1A1A" android:strokeWidth="1.1" android:pathData="M44,60l3,10M47,59l3,11M50,60l3,10"/>
+    <!-- lampada rossa -->
+    <path android:fillColor="#FF3B2A" android:pathData="M50,28h8v4h-8z"/>
+    <path android:fillColor="#FFD0C8" android:pathData="M52,29h4v1h-4z"/>
+    <!-- sangue che filtra da sotto la porta -->
+    <path android:fillColor="#7A0A08" android:pathData="M33,76h42c4,0 7,2 6,4c-1,3 -8,3 -12,4c-6,1 -4,5 -12,5c-7,0 -9,-3 -15,-3c-7,0 -12,-2 -12,-5c0,-3 1,-5 3,-5z"/>
+    <path android:fillColor="#A5130F" android:pathData="M40,76h28c2,0 3,1 2,2c-2,2 -8,2 -12,3c-5,1 -10,0 -14,-1c-4,-1 -6,-4 -4,-4z"/>
+    <path android:fillColor="#E85050" android:fillAlpha="0.5" android:pathData="M46,77h6v1h-6z"/>
+</vector>

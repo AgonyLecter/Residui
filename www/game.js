@@ -188,6 +188,7 @@ const MATC = {};
 function themeMats(si){
   if (MATC[si]) return MATC[si];
   const th = SECT[si].th;
+  const real = realEnvMats(si); if (real) return MATC[si]=real;
   const w = texWall(th.wallT, th.wall, TS), f = texFloor(th.floorT, th.floor, TS), c = texCeil(th.ceil, TS);
   return MATC[si] = {
     wall: th.wallT==='tiles' ? new THREE.MeshStandardMaterial({ map:w.map, normalMap:w.normal, roughness:.32 }) : new THREE.MeshLambertMaterial({ map:w.map, normalMap:w.normal }),
@@ -213,10 +214,14 @@ const FURN = {
   desk:{ w:1.6, d:.8, parts:()=>[ bx(1.6,.04,.8,0,.74,0,'#7a5c3e'), bx(.04,.72,.76,-.76,.36,0,'#4d5156'), bx(.04,.72,.76,.76,.36,0,'#4d5156'), bx(1.48,.42,.02,0,.48,-.36,'#4d5156'),
     bx(.24,.02,.18,0,.77,-.22,'#18181a'), bx(.05,.26,.05,0,.9,-.24,'#18181a'), bx(.6,.38,.04,0,1.15,-.25,'#141416'), bx(.56,.33,.006,0,1.15,-.228,'#07090c'),
     bx(.44,.02,.15,0,.77,.06,'#2a2a2c'), bx(.22,.012,.3,.52,.766,.02,'#e6e2d6',.35), cyl(.04,.04,.1,-.55,.81,.1,'#c9c2b0',10) ] },
-  chair:{ w:.56, d:.56, parts:()=>[ bx(.48,.08,.48,0,.47,0,'#25282e'), bx(.46,.52,.06,0,.82,.24,'#25282e'), bx(.05,.4,.05,0,.25,0,'#3c3c3e'), bx(.62,.04,.06,0,.05,0,'#2a2a2c'), bx(.06,.04,.62,0,.05,0,'#2a2a2c'), bx(.05,.25,.04,0,.6,.22,'#3c3c3e') ] },
+  chair:{ w:.58, d:.54, parts:()=>[ bx(.48,.08,.48,0,.47,0,'#25282e'), bx(.46,.52,.06,0,.82,.24,'#25282e'), bx(.05,.4,.05,0,.25,0,'#3c3c3e'), bx(.62,.04,.06,0,.05,0,'#2a2a2c'), bx(.06,.04,.62,0,.05,0,'#2a2a2c'), bx(.05,.25,.04,0,.6,.22,'#3c3c3e') ] },
   part:{ w:1.7, d:.05, parts:()=>[ bx(1.7,1.25,.05,0,.625,0,'#4a5361'), bx(1.7,.03,.07,0,1.265,0,'#a9adb3'), bx(.04,1.25,.07,-.85,.625,0,'#a9adb3'), bx(.04,1.25,.07,.85,.625,0,'#a9adb3') ] },
-  cab:{ w:.48, d:.6, parts:()=>{ const p=[bx(.47,1.32,.6,0,.66,0,'#7b8086')]; for (let i=0;i<4;i++){ p.push(bx(.43,.008,.01,0,.33*i+.33,.302,'#2f3236'), bx(.12,.02,.02,0,.33*i+.2,.31,'#c4c7cb')); } return p; } },
-  plant:{ w:.4, d:.4, parts:()=>[ bx(.34,.36,.34,0,.18,0,'#3a3a3a'), cyl(.02,.02,.4,0,.5,0,'#3d2c1c'), ico(.32,0,.85,0,'#2c4527',1.3), ico(.2,.12,1.05,.05,'#4a4a26') ] },
+  cab:{ w:1.1, d:.6, parts:()=>{ const p=[bx(.47,1.32,.6,0,.66,0,'#7b8086')]; for (let i=0;i<4;i++){ p.push(bx(.43,.008,.01,0,.33*i+.33,.302,'#2f3236'), bx(.12,.02,.02,0,.33*i+.2,.31,'#c4c7cb')); } return p; } },
+  bag:{ w:.5, d:.45, parts:()=>[ ico(.26,0,.26,0,'#151515',1) ] },
+  sign:{ w:.32, d:.38, parts:()=>[ bx(.3,.62,.04,0,.31,0,'#e3c21b') ] },
+  ext:{ w:.3, d:.3, parts:()=>[ cyl(.08,.08,.5,0,.25,0,'#b51c1c',10) ] },
+  crate:{ w:.62, d:.66, parts:()=>[ bx(.6,.42,.62,0,.21,0,'#2747b5') ] },
+  plant:{ w:.45, d:.45, parts:()=>[ bx(.34,.36,.34,0,.18,0,'#3a3a3a'), cyl(.02,.02,.4,0,.5,0,'#3d2c1c'), ico(.32,0,.85,0,'#2c4527',1.3), ico(.2,.12,1.05,.05,'#4a4a26') ] },
   table:{ w:2.8, d:1.1, parts:()=>[ bx(2.8,.05,1.1,0,.74,0,'#4f3a28'), bx(.3,.71,.6,-.9,.36,0,'#2b2b2b'), bx(.3,.71,.6,.9,.36,0,'#2b2b2b') ] },
   small:{ w:.9, d:.9, parts:()=>[ bx(.9,.04,.9,0,.74,0,'#d8d4cb'), cyl(.04,.04,.72,0,.36,0,'#555555'), bx(.5,.03,.5,0,.015,0,'#444444') ] },
   cooler:{ w:.38, d:.38, parts:()=>[ bx(.36,1.0,.36,0,.5,0,'#d6d6d2'), cyl(.15,.15,.4,0,1.2,0,'#6fa7d6',12), bx(.1,.06,.04,0,.85,.19,'#3a5f8f') ] },
@@ -349,12 +354,13 @@ function buildRoom(){
   const ex = textCanvas(256,64,(c,w,h)=>{ c.fillStyle='#0d8a3c'; c.fillRect(0,0,w,h); c.fillStyle='#eafff0'; c.font='bold 30px sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('⇩ USCITA',w/2,h/2+2); });
   const exm = new THREE.Mesh(new THREE.PlaneGeometry(.7,.175), new THREE.MeshBasicMaterial({ map:ex.t, color:new THREE.Color(2.2,2.2,2.2) })); exm.position.set(0,2.5,-.115); exm.rotation.y = PI; g.add(exm);
   // arredi stanzino
-  const add = (t,x,z,ry,col=true) => { const m=new THREE.Mesh(fgeo(t), furnMat); m.position.set(x,0,z); m.rotation.y=ry; m.castShadow=m.receiveShadow=true; g.add(m);
+  const add = (t,x,z,ry,col=true) => { const m=new THREE.Group(); for (const [geo,mat] of (KITS[t]||[[fgeo(t),furnMat]])){ const mm=new THREE.Mesh(geo,mat); mm.castShadow=mm.receiveShadow=true; m.add(mm); } m.position.set(x,0,z); m.rotation.y=ry; g.add(m);
     if (col){ const f=FURN[t], r90=Math.abs(Math.sin(ry))>.5, hw=(r90?f.d:f.w)/2, hd=(r90?f.w:f.d)/2; R.col.push({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd}); } return m; };
   const desk = add('rdesk',2.08,2.6,-PI/2);
   add('chair',1.3,2.5,-PI/2+.25);
   add('locker',-2.2,3.4,PI/2);
-  add('cab',-2.2,2.6,PI/2);
+  if (KITS.sign) add('sign',.95,1.0,-.6); if (KITS.bag) add('bag',-2.05,4.4,.5);
+  add('cab',-2.2,2.35,PI/2);
   R.crt = textCanvas(256,192,()=>{});
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(.38,.24), new THREE.MeshBasicMaterial({ map:R.crt.t, color:new THREE.Color(1.5,1.5,1.5) }));
   scr.position.set(0,.97,.101); desk.add(scr); R.scr=scr; g.updateMatrixWorld(true);
@@ -506,8 +512,10 @@ function buildLevel(si, seed){
     else if (a>=2){ const k=rng(); if (k<.35) meeting(b); else if (k<.7) office(b,2); else breakRoom(b); }
     else { const k=rng(); if (k<.6) office(b,1); else if (k<.8) wallPlace('shelf',b,2); else { wallPlace('copier',b,1); wallPlace('cab',b,2); } }
     if (rng()<.5) corner('plant',b);
+    if (rng()<.5) wallPlace('bag',b,1+Math.floor(rng()*2)); if (rng()<.35) wallPlace('ext',b,1); if (rng()<.3) wallPlace('crate',b,1);
+    if (rng()<.22) place('sign',lerp(b.x0+.6,b.x1-.6,rng()),lerp(b.z0+.6,b.z1-.6,rng()),rng()*6.28,b);
   }
-  for (const t in inst){ const arr=inst[t], im=new THREE.InstancedMesh(fgeo(t), furnMat, arr.length); arr.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=im.receiveShadow=true; im.frustumCulled=false; g.add(im); }
+  for (const t in inst){ const arr=inst[t]; for (const [geo,mat] of (KITS[t]||[[fgeo(t),furnMat]])){ const im=new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=im.receiveShadow=true; im.frustumCulled=false; g.add(im); } }
   buildReach();
   // --- ombre di contatto ---
   { const st=[], bl=[];
@@ -659,6 +667,53 @@ function addMess(type, rng){
   }
   m.meshes.forEach(x=>L.group.add(x));
   L.messes.push(m); return m;
+}
+
+// ================= ARREDI E MATERIALI VERI (Poly Haven, CC0) =================
+const PH_IDS=['metal_office_desk','modern_arm_chair_01','steel_frame_shelves_01','vintage_wooden_drawer_01','potted_plant_04','korean_fire_extinguisher_01','classic_laptop','office_notepads','clipboard','stationery_supplies','CheeseBox_01','plastic_crate_02','industrial_pastic_container','trashbag','WetFloorSign_01','bleach_bottle','multi_cleaner_bottle'];
+const PH={}, KITS={}, ENVTEX={};
+function loadProps(){
+  const ld=new GLTFLoader(), tl=new THREE.TextureLoader();
+  const one=id=>new Promise(r=>ld.load('models/ph/'+id+'/model.json',g=>{ PH[id]=g; r(); },undefined,()=>r()));
+  const envs=['dirty_carpet','plastered_wall_04','peeling_painted_wall','dirty_tiles','long_white_tiles','old_linoleum_flooring_01','concrete_floor_worn_001','concrete_wall_006','ceiling_interior','painted_metal_shutter'];
+  const tex=(n,srgb)=>new Promise(r=>tl.load('tex/'+n+'.jpg',t=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; if (srgb) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); r(t); },undefined,()=>r(null)));
+  return Promise.all([...PH_IDS.map(one), ...envs.map(async e=>{ const [c,n,rg]=await Promise.all([tex(e+'_col',true),tex(e+'_nrm'),tex(e+'_rgh')]); if (c) ENVTEX[e]={ c, n, rg }; })]).then(buildKits);
+}
+// kit = elenco [geometria già trasformata, materiale]; fronte verso +z come gli arredi procedurali
+const KIT_DEF={
+  desk:[['metal_office_desk',{fit:[1.6,.76,.8]}],['classic_laptop',{h:.26,at:[.12,.76,-.14],ry:PI}],['clipboard',{w:.23,at:[-.5,.762,.1],ry:.5}],['stationery_supplies',{w:.26,at:[.6,.76,-.26],ry:.2}],['office_notepads',{w:.32,at:[-.2,.762,-.15],ry:-.2}]],
+  chair:[['modern_arm_chair_01',{h:.88,at:[0,0,0],ry:PI}]],
+  shelf:[['steel_frame_shelves_01',{fit:[1.0,2.0,.42]}],['plastic_crate_02',{w:.5,at:[-.2,.03,0]}],['CheeseBox_01',{w:.3,at:[.25,.03,.05],ry:.3}],['industrial_pastic_container',{w:.42,at:[.18,1.65,0],ry:PI/2}]],
+  cab:[['vintage_wooden_drawer_01',{fit:[1.1,.72,.6]}],['bleach_bottle',{h:.29,at:[.38,.72,.05],ry:.6}]],
+  plant:[['potted_plant_04',{h:.85,at:[0,0,0]}]],
+  bag:[['trashbag',{h:.55,at:[0,0,0],ry:1}]],
+  sign:[['WetFloorSign_01',{h:.63,at:[0,0,0]}]],
+  ext:[['korean_fire_extinguisher_01',{h:.62,at:[0,0,0]}]],
+  crate:[['industrial_pastic_container',{w:.6,at:[0,0,0]}],['plastic_crate_02',{w:.5,at:[.05,.42,0],ry:.15}]],
+};
+function buildKits(){
+  const bb=new THREE.Box3(), sz=new THREE.Vector3(), ct=new THREE.Vector3(), m=new THREE.Matrix4(), s=new THREE.Matrix4(), r=new THREE.Matrix4(), tr=new THREE.Matrix4();
+  for (const k in KIT_DEF){ const parts=[]; let ok=true;
+    for (const [id,o] of KIT_DEF[k]){ const g=PH[id]; if (!g){ ok=false; break; } g.scene.updateMatrixWorld(true); bb.setFromObject(g.scene); bb.getSize(sz); bb.getCenter(ct);
+      let sx,sy,sz2; if (o.fit){ sx=o.fit[0]/sz.x; sy=o.fit[1]/sz.y; sz2=o.fit[2]/sz.z; } else { const u=o.h?o.h/sz.y:o.w/Math.max(sz.x,sz.z); sx=sy=sz2=u; }
+      const at=o.at||[0,0,0];
+      // centro in xz, base a y=0, poi scala, rotazione e posizione nel kit
+      m.makeTranslation(-ct.x,-bb.min.y,-ct.z); s.makeScale(sx,sy,sz2); r.makeRotationY(o.ry||0); tr.makeTranslation(at[0],at[1],at[2]);
+      const T=new THREE.Matrix4().multiplyMatrices(tr,r).multiply(s).multiply(m);
+      g.scene.traverse(n=>{ if (!n.isMesh) return; const geo=n.geometry.clone(); geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(T,n.matrixWorld)); const mat=n.material; mat.envMapIntensity=.9; if (mat.map) mat.map.anisotropy=4; parts.push([geo,mat]); }); }
+    if (ok){ // unisce le parti con lo stesso materiale
+      const by=new Map(); for (const [geo,mat] of parts){ if (!by.has(mat)) by.set(mat,[]); by.get(mat).push(geo); }
+      KITS[k]=[...by].map(([mat,gs])=>{ let geo=gs.length>1?mergeGeometries(gs.map(x=>{ x.deleteAttribute('uv1'); x.deleteAttribute('tangent'); return x; }),false):gs[0]; return [geo||gs[0],mat]; }); }
+  }
+}
+function realEnvMats(si){
+  const th=SECT[si].th, E=ENVTEX; if (!E.dirty_carpet || S.set.q===0) return null;
+  const tint=(hex,k)=>{ const c=new THREE.Color(hex), m=Math.max(c.r,c.g,c.b)||1; return new THREE.Color(1,1,1).lerp(c.multiplyScalar(1/m),k); };
+  const std=(t,rep,col,rough=1,extra={})=>{ const mk=x=>{ if (!x) return null; const y=x.clone(); y.needsUpdate=true; y.repeat.set(rep[0],rep[1]); return y; };
+    return new THREE.MeshStandardMaterial(Object.assign({ map:mk(t.c), normalMap:mk(t.n), roughnessMap:mk(t.rg), roughness:rough, metalness:0, color:col, envMapIntensity:.6 }, extra)); };
+  const wallT = th.wallT==='tiles' ? E.long_white_tiles : th.wallT==='concrete' ? E.concrete_wall_006 : (SECT[si].exp>=2 ? E.peeling_painted_wall : E.plastered_wall_04);
+  const floorT = th.floorT==='carpet' ? E.dirty_carpet : th.floorT==='vinyl' ? (th.wallT==='tiles'?E.dirty_tiles:E.old_linoleum_flooring_01) : E.concrete_floor_worn_001;
+  return { wall:std(wallT,[1,1],tint(th.wall,.55)), floor:std(floorT,[1,1],tint(th.floor,th.floorT==='carpet'?.7:.4),th.wet?.6:1), ceil:std(E.ceiling_interior,[1,1],tint(th.ceil,.3)) };
 }
 
 // ================= ASSET REALI: mani con scheletro (glTF) e scansione 3D =================
@@ -2171,7 +2226,7 @@ function boot(){
   const msg=$('#bootMsg'), btn=$('#bootBtn');
   msg.textContent='Preparazione degli uffici…';
   setTimeout(async ()=>{
-    await loadAssets();
+    await loadAssets(); await loadProps();
     grimeTex=texGrime(256);
     furnMat=new THREE.MeshLambertMaterial({ vertexColors:true, map:grimeTex });
     fleshMat=new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.24, metalness:0, envMapIntensity:.9 });

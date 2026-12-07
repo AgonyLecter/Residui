@@ -23,3 +23,4 @@ Creato da AgonyApp
 - Mani: WebXR Input Profiles "generic-hand" — W3C Software and Document License.
 - Testa: scansione "Infinite" di Lee Perry-Smith (Infinite Realities, ir-ltd.net) — CC BY 3.0.
 - Motore: Three.js (MIT).
+- Arredi e materiali: Poly Haven (polyhaven.com) — CC0. Scaricati con `.github/workflows/fetch-assets.yml`.

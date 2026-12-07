@@ -2136,13 +2136,20 @@ function buildEntrance(){
   add(new THREE.BoxGeometry(.5,.92,.02),mm,0,0,0,0,0,0,rk);
   const cards=[]; for (let col=0;col<2;col++) for (let row=0;row<6;row++){ const n=31+col*6+row, y=.36-row*.145, x=-.12+col*.24;
     add(new THREE.BoxGeometry(.2,.03,.05),mm,x,y-.05,.03,0,0,0,rk);
-    const own = n===Math.min(S.emp,42), dead = n<S.emp;
-    if (n>S.emp && !own) continue;
-    const cm=add(new THREE.PlaneGeometry(.075,.15), new THREE.MeshStandardMaterial({ map:cardTex(own?S.emp:n,own,dead), roughness:.8, side:THREE.DoubleSide }), x,y+.03+(own?.03:0),.045,-.08,0,(Math.random()-.5)*.06,rk);
+    const own = false, dead = n<S.emp;
+    if (n>=S.emp) continue;
+    const ctx2=cardTex(own?S.emp:n,own,dead); const cm=add(new THREE.PlaneGeometry(.075,.15), new THREE.MeshStandardMaterial({ map:ctx2, roughness:.8, side:THREE.DoubleSide, emissiveMap:own?ctx2:null, emissive:new THREE.Color(0,0,0) }), x,y+.03+(own?.075:0),.045+(own?.012:0),own?-.18:-.08,0,own?.12:(Math.random()-.5)*.06,rk);
     if (own){ ENT.card=cm; cm.castShadow=false; }
     cards.push(cm); }
-  if (!ENT.card){ ENT.card=add(new THREE.PlaneGeometry(.075,.15), new THREE.MeshStandardMaterial({ map:cardTex(S.emp,true,false), roughness:.8, side:THREE.DoubleSide }), .12,-.36+.06,.045,-.08,0,0,rk); }
-  ENT.card.userData.act='card'; ENT.hits.push(ENT.card); ENT.cardPar=rk; ENT.card.updateMatrixWorld(true); ENT.card.getWorldPosition(ENT.home);
+  { const ct=cardTex(S.emp,true,false); ENT.card=add(new THREE.PlaneGeometry(.075,.15), new THREE.MeshStandardMaterial({ map:ct, emissiveMap:ct, emissive:new THREE.Color(0,0,0), roughness:.8, side:THREE.DoubleSide }), .33,.18,.07,-.1,0,-.1,rk); ENT.card.scale.setScalar(1.45); ENT.card.castShadow=false;
+    add(new THREE.BoxGeometry(.14,.025,.06), new THREE.MeshStandardMaterial({ color:0x8a8d90, roughness:.4, metalness:.8 }), .33,.06,.05,0,0,0,rk); }
+  ENT.card.userData.act='card'; ENT.hits.push(ENT.card);
+  // bersagli larghi: tutta la rastrelliera e il marcatempo
+  const rb=rk.children[0]; rb.userData.act='card'; ENT.hits.push(rb); ENT.ck.children[0].userData.act='card'; ENT.hits.push(ENT.ck.children[0]);
+  // etichetta "TU" e cartellino fantasma che mostra il gesto
+  { const tag=entTex(256,128,(c,w,h)=>{ c.fillStyle='#e8c33a'; c.fillRect(0,0,w,h); c.fillStyle='#1a1a1a'; c.font='bold 54px "Courier New",monospace'; c.textAlign='center'; c.fillText('#'+pad(S.emp),w/2,62); c.font='bold 34px "Courier New",monospace'; c.fillText('IL TUO ▼',w/2,108); });
+    ENT.tag=new THREE.Mesh(new THREE.PlaneGeometry(.11,.055), new THREE.MeshBasicMaterial({ map:tag, transparent:true })); scene.add(ENT.tag);
+    ENT.ghost=new THREE.Mesh(new THREE.PlaneGeometry(.075,.15), new THREE.MeshBasicMaterial({ map:ENT.card.material.map, transparent:true, opacity:0, depthWrite:false })); scene.add(ENT.ghost); } ENT.cardPar=rk; ENT.card.updateMatrixWorld(true); ENT.card.getWorldPosition(ENT.home);
   // bacheca di sughero con avvisi
   const corkT=entTex(512,384,(c,w,h)=>{ c.fillStyle='#8b6a44'; c.fillRect(0,0,w,h); for (let i=0;i<9000;i++){ c.fillStyle=`rgba(${Math.random()<.5?40:200},${Math.random()<.5?25:150},10,${Math.random()*.25})`; c.fillRect(Math.random()*w,Math.random()*h,2,2); } c.strokeStyle='#4b3620'; c.lineWidth=18; c.strokeRect(0,0,w,h); });
   const bd=new THREE.Group(); bd.position.set(.52,1.52,-1.62); g.add(bd); add(new THREE.BoxGeometry(.86,.62,.025), new THREE.MeshStandardMaterial({ map:corkT, roughness:.95 }), 0,0,0,0,0,0,bd);
@@ -2196,7 +2203,16 @@ function updTitle(dt){
   if (ENT.cctv){ const tx=P.x-(o.x+1.7), tz=P.z-(o.z-1.3); ENT.cctv.rotation.y=lerp(ENT.cctv.rotation.y,Math.atan2(tx,tz),dt*1.5); ENT.cctv.rotation.x=.35; }
   if ((ENT.clkT=(ENT.clkT||0)-dt)<=0){ ENT.clkT=.25; clockDraw(); }
   // il cartellino invita a essere preso
-  if (ENT.phase==='idle' && ENT.card){ ENT.card.position.y = ENT.cardPar.worldToLocal(ENT.home.clone()).y + Math.max(0,Math.sin(G.titleT*2.4))*.012; }
+  if (ENT.card){ const pu=ENT.phase==='idle'?.35+.35*Math.sin(G.titleT*4):0; ENT.card.material.emissive.setRGB(pu,pu*.8,pu*.3); }
+  if (ENT.tag){ ENT.tag.visible=ENT.phase==='idle'; ENT.tag.position.set(ENT.home.x,ENT.home.y+.12+Math.sin(G.titleT*3)*.008,ENT.home.z+.03); }
+  if (ENT.phase==='idle' && ENT.card){ ENT.card.position.y = ENT.cardPar.worldToLocal(ENT.home.clone()).y + Math.max(0,Math.sin(G.titleT*2.4))*.012;
+    ENT.idleT=(ENT.idleT||0)+dt; const gk=ENT.started&&ENT.idleT>2.5 ? ((ENT.idleT-2.5)%3.2)/3.2 : -1;
+    if (gk>=0 && gk<.75){ const k=gk/.75, e2=k*k*(3-2*k), s=ENT.slot; ENT.ghost.position.set(lerp(ENT.home.x,s.x,e2), lerp(ENT.home.y,s.y+.05,e2)+Math.sin(k*PI)*.12, ENT.home.z+.06); ENT.ghost.material.opacity=Math.sin(k*PI)*.55; }
+    else ENT.ghost.material.opacity=0;
+    if (ENT.started && ENT.idleT>6 && !ENT.hinted){ ENT.hinted=true; toast('Tocca il cartellino che brilla, oppure trascinalo nella fessura del marcatempo'); } }
+  else if (ENT.ghost) ENT.ghost.material.opacity=0;
+  if (ENT.phase==='fly'){ ENT.t2+=dt; const k=clamp(ENT.t2/.55,0,1), e2=k*k*(3-2*k), s=ENT.slot, a=ENT.flyFrom; ENT.card.position.set(lerp(a.x,s.x,e2), lerp(a.y,s.y+.08,e2)+Math.sin(k*PI)*.1, lerp(a.z,s.z,e2)); ENT.card.rotation.set(0,0,(1-k)*.3);
+    if (k>=1){ ENT.phase='insert'; ENT.t2=0; ENT.stamped=false; ENT.creak=false; ENT.faded=false; } }
   if (ENT.phase==='insert'){ ENT.t2+=dt; const k=clamp(ENT.t2/.35,0,1); const s=ENT.slot; ENT.card.position.set(s.x, lerp(s.y+.08,s.y-.04,k*k), s.z); ENT.card.rotation.set(0,0,0);
     if (ENT.t2>.35 && !ENT.stamped){ ENT.stamped=true; A.play('punch_a',{vol:1}); A.play('punch_b',{vol:.8,w:.08}); vib([60,40,30]); G.shake=.04; ENT.card.material.map=cardTex(S.emp,true,false); }
     if (ENT.t2>.9){ const k2=clamp((ENT.t2-.9)/.3,0,1); ENT.card.position.y=lerp(s.y-.04,s.y+.06,k2); }
@@ -2216,9 +2232,11 @@ function entDown(e){
   if (!ENT.started){ ENT.started=true; goFS(); $('#boot').classList.add('gone'); setTimeout(()=>{ A.setRain && A.setRain(1); A.setAmb(1,.25); },300);
     if (!S.introSeen){ ENT.phase='cine'; playCine(introShots(), ()=>{ S.introSeen=true; save(); startTitle(); A.setAmb(1,.25); setTimeout(()=>toast('Timbra il cartellino: prendilo e infilalo nel marcatempo'),900); }); return; }
     setTimeout(()=>toast(S.shifts?'Bentornato. Timbra il cartellino.':'Prendi il tuo cartellino e infilalo nel marcatempo'),700); }
-  const { h, rc, x, y }=entRay(e); ENT.down=[x,y,ENT.lx,ENT.ly];
-  if (!h) return; const act=h.object.userData.act;
-  if (act==='card'){ ENT.phase='drag'; ENT.drag=true; scene.attach(ENT.card); A.play('paper',{vol:.6}); vib([15]); return; }
+  let { h, rc, x, y }=entRay(e); ENT.down=[x,y,ENT.lx,ENT.ly]; ENT.idleT=0;
+  let act=h?h.object.userData.act:null;
+  if (!act || act==='door'){ const v=new THREE.Vector3(); ENT.card.getWorldPosition(v); v.project(camera); const sx=(v.x+1)/2*gameW(), sy=(1-v.y)/2*gameH(); if (Math.hypot(sx-x,sy-y)<90) act='card'; }
+  if (!act) return;
+  if (act==='card'){ ENT.phase='drag'; ENT.drag=true; ENT.idleT=0; ENT.dragD=0; scene.attach(ENT.card); A.play('paper',{vol:.6}); vib([15]); return; }
   if (act==='settings'){ A.play('paper',{vol:.7}); openForm(); return; }
   if (act==='rules'){ A.play('paper',{vol:.7}); openNote('REGOLAMENTO DEL TURNO','1. Timbrare il cartellino all\'ingresso.\n2. Rimuovere ogni residuo dagli uffici assegnati.\n3. Rientrare nel locale di servizio prima dello zero e chiudere la porta di sicurezza.\n4. Non aprire la porta di sicurezza per nessun motivo dopo la chiusura.\n5. Non fare domande sui residui.\n\nLa direzione declina ogni responsabilità per il personale rimasto negli uffici.','OBBLIGATORIO'); return; }
   if (act==='missing'){ A.play('paper',{vol:.7}); openNote('SCOMPARSO','Dipendente #0031 · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta all\'interno degli uffici del Settore A.\n\nMeridian Servizi Integrati comunica che il contratto è stato regolarmente risolto. Si prega di non affiggere altri avvisi in bacheca.',''); return; }
@@ -2227,12 +2245,13 @@ function entDown(e){
 }
 function entMove(e){
   if (G.state!=='title') return; const [x,y]=gp(e);
-  if (ENT.phase==='drag' && ENT.drag){ const { rc }=entRay(e); const v=entPlaneHit(rc); if (v){ ENT.card.position.lerp(v,.6); ENT.card.rotation.set(0,0,(x-ENT.down[0])*.0006); }
+  if (ENT.phase==='drag' && ENT.drag){ ENT.dragD=Math.max(ENT.dragD||0,Math.hypot(x-ENT.down[0],y-ENT.down[1])); if (ENT.dragD<14) return; const { rc }=entRay(e); const v=entPlaneHit(rc); if (v){ ENT.card.position.lerp(v,.6); ENT.card.rotation.set(0,0,(x-ENT.down[0])*.0006); }
     const s=ENT.slot, near=Math.hypot(ENT.card.position.x-s.x, ENT.card.position.y-(s.y+.05))<.09; ENT.ck.children[2].material.color.setRGB(near?.5:.07,near?.4:.07,near?.1:.07); return; }
   if (ENT.down && ENT.phase==='idle'){ ENT.lx=clamp(ENT.down[2]-(x-ENT.down[0])*.002,-.6,.6); ENT.ly=clamp(ENT.down[3]-(y-ENT.down[1])*.002,-.4,.4); }
 }
 function entUp(e){
-  ENT.down=null; if (ENT.phase!=='drag') return; ENT.drag=false; const s=ENT.slot;
+  const dn=ENT.down; ENT.down=null; if (ENT.phase!=='drag') return; ENT.drag=false; const s=ENT.slot;
+  if ((ENT.dragD||0)<14){ ENT.phase='fly'; ENT.t2=0; ENT.flyFrom=ENT.card.position.clone(); return; }
   if (Math.hypot(ENT.card.position.x-s.x, ENT.card.position.y-(s.y+.05))<.11){ ENT.phase='insert'; ENT.t2=0; ENT.stamped=false; ENT.creak=false; ENT.faded=false; A.play('paper',{vol:.5,rate:1.3}); }
   else { ENT.phase='idle'; ENT.cardPar.attach(ENT.card); ENT.card.position.copy(ENT.cardPar.worldToLocal(ENT.home.clone())); ENT.card.rotation.set(-.08,0,0); A.play('paper',{vol:.4}); }
 }

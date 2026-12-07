@@ -139,7 +139,7 @@ input[type=range]{width:min(320px,60%);accent-color:#ffb340;vertical-align:middl
 .seg button{margin-right:4px}.seg button.on{background:var(--amb);color:#120b02;text-shadow:none}
 .cur::after{content:'█';animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
 </style>
-<div id="term" class="hide"><div class="scr">
+<div id="term" class="hide"><div class="scr"><div class="band"></div>
   <div class="th"><span class="lg">MERIDIAN OS 3.1</span><span class="dim" id="tEmp"></span><span class="sp"></span><span id="tIdle" class="dim"></span><span class="bal" id="tBal"></span><button class="tbtn" id="tClose" style="margin:0;padding:2px 14px">CHIUDI ✕</button></div>
   <div class="tb"><div class="tabs" id="tTabs"></div><div class="tc" id="tC"></div></div>
 </div></div>
@@ -205,13 +205,12 @@ input[type=range]{width:min(320px,60%);accent-color:#ffb340;vertical-align:middl
 <div id="insp" class="hide"><div class="ip"><div class="it" id="inspT"></div><div class="id" id="inspD"></div><div class="ih">Trascina per girarlo · ⟲</div><button class="tbtn" id="inspX">CHIUDI</button></div></div>
 <div id="fade"></div>
 <div id="boot" class="ov">
-  <div class="track"></div><div id="vhsPlay">▶ PLAY</div><div id="vhsCnt">SP 0:00:00</div><div id="vhsBot">MERIDIAN · NASTRO DI ADDESTRAMENTO 0047</div>
-  <h1 data-t="RESIDUI">RESIDUI</h1>
-  <div class="ad"><b>MERIDIAN SERVIZI INTEGRATI</b><br>cerca addetti alle pulizie per uffici, turno notturno.<br>Paga immediata. Nessuna esperienza richiesta. Attrezzatura fornita.</div>
-  <button id="bootBtn" disabled>CARICAMENTO…</button>
-  <div id="bootMsg">Consigliate le cuffie. Il gioco va a schermo intero in orizzontale.</div>
+  <div class="bt"><h1 data-t="RESIDUI">RESIDUI</h1><div class="bs">MERIDIAN SERVIZI INTEGRATI · TURNO NOTTURNO</div></div>
+  <button id="bootBtn" class="hide" disabled></button>
+  <div id="bootMsg">Preparazione degli uffici…</div>
   <div class="ft">Creato da AgonyApp</div>
 </div>
+<div id="form" class="hide"></div>
 <div id="dead" class="ov hide"></div>
 <div id="pause" class="ov hide" style="background:rgba(0,0,0,.85)"><div style="font:42px 'VT323';letter-spacing:6px;margin-bottom:16px">PAUSA</div><button class="tbtn" id="btnResume">RIPRENDI</button></div>
 <div id="ending" class="ov hide"></div>
@@ -305,6 +304,43 @@ input[type=range]{width:min(320px,60%);accent-color:#ffb340;vertical-align:middl
 @keyframes stampIn{to{opacity:.82;transform:rotate(-14deg) scale(1)}}
 #dead .vhsb{position:absolute;z-index:3;bottom:calc(16px + var(--sb));right:calc(20px + var(--sr));font:clamp(13px,2.6vmin,18px) 'Share Tech Mono',monospace;letter-spacing:.18em;color:#fff;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.8);padding:12px 20px;opacity:0;pointer-events:none;transition:opacity .5s;text-shadow:2px 0 #f00,-2px 0 #0ff}
 #dead .vhsb.on{opacity:1;pointer-events:auto;animation:fl 2s infinite}
+
+/* ===== INGRESSO (menu) ===== */
+#boot{background:#000;justify-content:flex-end!important;align-items:flex-start!important;gap:10px;padding:0 0 calc(18px + var(--sb)) calc(26px + var(--sl))!important;pointer-events:none;transition:opacity 1.2s}
+#boot.live{background:transparent}
+#boot.live::before{background:radial-gradient(ellipse at 50% 40%,transparent 40%,rgba(0,0,0,.55))!important}
+#boot.gone{opacity:0}
+#boot .bt{text-align:left}
+#boot h1{font:clamp(40px,8vmax,96px)/.9 'VT323'!important;letter-spacing:10px!important}
+#boot .bs{font:12px 'Share Tech Mono',monospace;letter-spacing:4px;color:rgba(255,255,255,.55);margin-top:6px}
+#bootMsg{margin:0!important;font:13px 'Share Tech Mono',monospace!important;letter-spacing:3px;color:#fff!important;text-transform:uppercase;opacity:.85;animation:fl 2.4s infinite}
+#boot:not(.ready) #bootMsg{animation:none;opacity:.5}
+#boot .ft{position:static!important;color:rgba(255,255,255,.4)!important;letter-spacing:3px!important}
+/* modulo cartaceo */
+#form{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);opacity:0;transition:opacity .3s}
+#form.on{opacity:1}
+#form .fp{width:min(600px,80vw);max-height:88vh;overflow:auto;background:radial-gradient(ellipse at 50% 40%,#efe9d8,#d8cfb6 95%);color:#22201b;font-family:'Courier New',monospace;padding:18px 24px;transform:rotate(-1.2deg) translateY(30px);transition:transform .35s;box-shadow:0 24px 60px rgba(0,0,0,.85)}
+#form.on .fp{transform:rotate(-1.2deg)}
+#form .fh{border-bottom:2px solid #22201b;padding-bottom:6px;margin-bottom:10px;font-size:12px;letter-spacing:2px}
+#form .fh b{font:900 18px Georgia,serif;letter-spacing:6px}
+#form .fr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px dotted rgba(0,0,0,.3);padding:8px 0;font-size:14px}
+#form .fr>span{flex:0 0 32%;font-size:11px;letter-spacing:2px;color:#6b6252;text-transform:uppercase}
+#form input[type=range]{flex:1;accent-color:#7a1d16}
+#form input[type=radio],#form input[type=checkbox]{accent-color:#7a1d16;width:18px;height:18px;vertical-align:middle}
+#form .fs{margin-top:12px;font-size:13px}#form .fs i{font-family:cursive;font-size:20px;color:#1b2a5a}
+#form .fb{margin-top:12px;font:14px 'Share Tech Mono',monospace;letter-spacing:3px;background:#22201b;color:#efe9d8;border:0;padding:10px 18px}
+/* messaggi del supervisore */
+.osdl.sup{color:#ffd27a!important;text-shadow:0 0 8px rgba(255,170,40,.5),2px 2px 0 #000}
+#btnClean.pulse{animation:cpulse 1s infinite}
+@keyframes cpulse{50%{box-shadow:0 0 0 10px rgba(233,180,60,.35),0 0 30px rgba(233,180,60,.5);transform:scale(1.06)}}
+
+/* CRT del terminale: accensione, fosfori, banda di refresh */
+#term.on .scr{animation:crtOn .55s ease-out,crt 6s infinite .55s}
+@keyframes crtOn{0%{transform:scale(1,.004);filter:brightness(5) saturate(0)}35%{transform:scale(1,.004);filter:brightness(5) saturate(0)}65%{transform:scale(1.01,1.03);filter:brightness(1.8)}100%{transform:none;filter:none}}
+#term .scr{text-shadow:0 0 1px rgba(255,220,150,.95),0 0 6px rgba(255,160,50,.6),0 0 16px rgba(255,120,20,.28)!important}
+#term .scr::after{background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(255,0,0,.03) 0 1px,rgba(0,255,0,.02) 1px 2px,rgba(0,0,255,.03) 2px 3px)!important}
+#term .scr>.band{position:absolute;left:0;right:0;height:22%;top:-25%;pointer-events:none;z-index:4;background:linear-gradient(transparent,rgba(255,200,120,.05),transparent);animation:band 5.5s linear infinite}
+@keyframes band{to{top:110%}}
 </style>
 <div id="err"></div>
 </div>

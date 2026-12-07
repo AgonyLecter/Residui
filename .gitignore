@@ -8,3 +8,5 @@ three-*.tgz
 package/
 *.iml
 .idea/
+tools/sfxcand/
+tools/oga/

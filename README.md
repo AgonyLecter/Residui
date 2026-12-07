@@ -24,3 +24,4 @@ Creato da AgonyApp
 - Testa: scansione "Infinite" di Lee Perry-Smith (Infinite Realities, ir-ltd.net) — CC BY 3.0.
 - Motore: Three.js (MIT).
 - Arredi e materiali: Poly Haven (polyhaven.com) — CC0. Scaricati con `.github/workflows/fetch-assets.yml`.
+- Suoni: registrazioni CC0 da Freesound e OpenGameArt (anteprime HQ), preparate con `tools/build_sfx.py`.

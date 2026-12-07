@@ -1337,7 +1337,7 @@ function startShift(){
     G.con = S.nextC || genContracts(); S.nextC = null; G.forcePhone = G.con.some(c=>c.id==='phone');
     L.group.visible=true; try { renderer.compile(scene,camera); } catch(e){}
     fade(false); G.state='shift'; inRun(true); R.doorTarget=1; A.doorMotor(false); setRoomLamp(true);
-    if (S.tut<1){ S.tut=1; setTimeout(()=>toast('Avvicinati ai residui e tieni premuto PULISCI'),1200); setTimeout(()=>toast('Torna qui e chiudi la porta prima dello zero','red',3500),4500); }
+    if (S.tut<1 && !TUT.on){ S.tut=1; setTimeout(()=>toast('Avvicinati ai residui e tieni premuto PULISCI'),1200); setTimeout(()=>toast('Torna qui e chiudi la porta prima dello zero','red',3500),4500); }
     H.hint.textContent = IS_TOUCH && S.shifts<2 ? 'Sinistra: muoviti · Destra: guarda' : '';
   }, 700);
 }
@@ -1360,11 +1360,28 @@ function pay(){
   if (tot>0) toast(`Uscita registrata · +₡${fmt(tot)}`+(bonus?` (bonus ₡${fmt(bonus)})`:'')+(cbonus?` (commesse ₡${fmt(cbonus)})`:''),'grn',3800); else toast('Uscita registrata');
   // suoni dietro la porta
   const mf=A.AU.muf;
-  A.feet(1.2,2.6); A.murmur(1.4,2.4,3);
-  A.roar(mf,4.0,2.2,.9);
-  A.scream(mf,4.3,420,1.8,.6); A.scream(mf,4.9,330,2.2,.55); A.scream(mf,5.6,510,1.5,.5); A.scream(mf,6.7,380,2.4,.45);
-  A.crunch(mf,7.3,9); A.roar(mf,8.3,1.6,.6); A.crunch(mf,8.9,6);
-  G.bangs=[5.1,5.4,6.1,6.35,7.0,7.8,8.5,10.4].map(t=>({ t, p:t>10?1.4:.75+Math.random()*.4, done:false }));
+  A.feet(1.0,3.2); A.murmur(1.2,2.8,3);
+  if (A.hasBank()){
+    // altre persone vengono fatte entrare; poi la botola, poi la bestia
+    A.play('hatch',{dest:mf,w:3.0,vol:1.3,rate:.7});
+    A.play(pick(['scr_f1','scr_f3','scr_f4']),{dest:mf,w:3.9,vol:1.5});
+    A.play(pick(['roar1','roar2','roar3']),{dest:mf,w:4.4,vol:1.8,rate:.82});
+    A.play('scr_m1',{dest:mf,w:4.8,vol:1.6,dur:5.5,fade:1});
+    A.play(pick(['screech1','screech2']),{dest:mf,w:6.4,vol:1.2,rate:.85,dur:2.5});
+    A.play('scr_attack',{dest:mf,w:7.0,vol:1.4});
+    A.play('crunch1',{dest:mf,w:7.8,vol:1.7,off:1.5,dur:3.2});
+    A.play(pick(['scr_f2','scr_far1']),{dest:mf,w:8.6,vol:1.1,rate:.92});
+    A.play('eat2',{dest:mf,w:9.4,vol:1.5}); A.play('bite',{dest:mf,w:10.0,vol:1.3});
+    A.play('growl1',{dest:mf,w:11.0,vol:1.3,dur:3.2,fade:1});
+    A.play('drag',{dest:mf,w:12.6,vol:1.2});
+    A.play('drip',{w:13.4,vol:.22,dur:5,fade:2});
+    G.bangs=[5.0,5.25,5.5,5.9,6.15,6.5,6.7,7.2,7.5,8.1,8.3,9.0,11.6].map(t=>({ t, p:t>11?1.5:.65+Math.random()*.5, done:false }));
+  } else {
+    A.roar(mf,4.0,2.2,.9);
+    A.scream(mf,4.3,420,1.8,.6); A.scream(mf,4.9,330,2.2,.55); A.scream(mf,5.6,510,1.5,.5); A.scream(mf,6.7,380,2.4,.45);
+    A.crunch(mf,7.3,9); A.roar(mf,8.3,1.6,.6); A.crunch(mf,8.9,6);
+    G.bangs=[5.1,5.4,6.1,6.35,7.0,7.8,8.5,10.4].map(t=>({ t, p:t>10?1.4:.75+Math.random()*.4, done:false }));
+  }
   G.afterT=0; G.state='after';
 }
 function endAfter(){
@@ -1762,15 +1779,6 @@ function updFocus(){
   FOC.x=x; FOC.y=y;
 }
 // ---- schermata del titolo dal vivo (nastro VHS) ----
-function startTitle(){
-  G.state='title'; G.titleT=0; introSet(); R.doorOpen=1; R.doorTarget=1;
-  $('#boot').classList.add('live');
-}
-function updTitle(dt){
-  G.titleT+=dt; const k=(G.titleT%34)/34, x=lerp(.75,.05,k), z=lerp(-.35,-1.7,k), tx=-.55, tz=-3.05;
-  P.vx=P.vz=0; P.x=x; P.z=z; P.yaw=Math.atan2(-(tx-x),-(tz-z))+Math.sin(G.titleT*.3)*.08; P.pitch=-.32+Math.sin(G.titleT*.21)*.05;
-  const s=G.titleT|0; const el=$('#vhsCnt'); if (el) el.textContent=`SP ${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
-}
 // ---- terminale proiettato sul monitor CRT ----
 const SEAT={ k:0, target:0, v:new THREE.Vector3(), c:new THREE.Vector3(), n:new THREE.Vector3(),
   corners:[new THREE.Vector3(-.19,.12,0),new THREE.Vector3(.19,.12,0),new THREE.Vector3(.19,-.12,0),new THREE.Vector3(-.19,-.12,0)] };
@@ -2055,6 +2063,223 @@ function showDeath(){
   };
 }
 
+// ================= MENU: INGRESSO DEL PERSONALE =================
+// Il menu è il posto dove si timbra: si prende il proprio cartellino dalla rastrelliera e lo si infila nel marcatempo.
+// La bacheca contiene le regolazioni (modulo cartaceo), il regolamento e i riconoscimenti. Poi la porta si sblocca.
+const ENT={ g:null, built:false, phase:'idle', t:0, lx:0, ly:0, drag:null, card:null, home:new THREE.Vector3(), slot:new THREE.Vector3(), door:null, doorA:0, clockC:null, clockTex:null, hits:[], tap:false, cctv:null, tubeT:0, walk:0 };
+const ENT_O=new THREE.Vector3(0,0,-200);
+function entTex(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); fn(g,w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; t.userData.c=c; return t; }
+function cardTex(n, own, dead){
+  return entTex(256,512,(g,w,h)=>{
+    g.fillStyle=own?'#e9dcb6':'#ddd0ab'; g.fillRect(0,0,w,h); for (let i=0;i<900;i++){ g.fillStyle=`rgba(80,60,30,${Math.random()*.08})`; g.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    g.fillStyle='#8a1d17'; g.fillRect(0,0,w,46); g.fillStyle='#f3ead2'; g.font='bold 22px "Courier New",monospace'; g.textAlign='center'; g.fillText('MERIDIAN',w/2,30);
+    g.fillStyle='#2a241b'; g.font='14px "Courier New",monospace'; g.fillText('CARTELLINO PRESENZE',w/2,68); g.font='bold 40px "Courier New",monospace'; g.fillText('#'+pad(n),w/2,116);
+    g.strokeStyle='rgba(40,30,20,.5)'; g.lineWidth=1; for (let r=0;r<14;r++){ const y=140+r*24; g.beginPath(); g.moveTo(16,y); g.lineTo(w-16,y); g.stroke(); }
+    g.beginPath(); g.moveTo(w/2,140); g.lineTo(w/2,140+13*24); g.stroke();
+    g.font='13px "Courier New",monospace'; g.textAlign='left'; g.fillStyle='#55331a'; g.fillText('ENTRATA',24,134); g.fillText('USCITA',w/2+8,134);
+    const rows = own ? Math.min(12,S.shifts) : 3+((n*7)%9);
+    g.fillStyle='rgba(40,40,110,.8)'; g.font='15px "Courier New",monospace'; for (let r=0;r<rows;r++){ g.fillText('21:5'+((n+r)%10),26,158+r*24); if (!dead || r<rows-1) g.fillText('0'+(5+(r%3))+':0'+((n*r)%10),w/2+12,158+r*24); }
+    if (dead){ g.save(); g.translate(w/2,300); g.rotate(-.5); g.strokeStyle='rgba(170,20,16,.85)'; g.lineWidth=5; g.strokeRect(-96,-30,192,60); g.fillStyle='rgba(170,20,16,.85)'; g.font='bold 34px "Courier New",monospace'; g.textAlign='center'; g.fillText('CESSATO',0,12); g.restore(); }
+    if (own){ g.fillStyle='rgba(20,20,20,.75)'; g.font='bold 15px "Courier New",monospace'; g.textAlign='center'; g.fillText(S.shifts?'TURNO N. '+(S.shifts+1):'NUOVO ASSUNTO',w/2,h-20); }
+  });
+}
+function noteTex(title, lines, opt={}){
+  return entTex(512,680,(g,w,h)=>{ g.fillStyle=opt.bg||'#ece6d6'; g.fillRect(0,0,w,h); for (let i=0;i<1600;i++){ g.fillStyle=`rgba(60,50,30,${Math.random()*.06})`; g.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    const gr=g.createRadialGradient(w/2,h/2,h*.25,w/2,h/2,h*.75); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(70,50,20,.3)'); g.fillStyle=gr; g.fillRect(0,0,w,h);
+    g.fillStyle=opt.ink||'#1c1a17'; g.textAlign='center'; g.font='bold 40px "Courier New",monospace'; g.fillText(title,w/2,80); g.fillRect(40,100,w-80,4);
+    g.font='26px "Courier New",monospace'; let y=150; for (const l of lines){ g.fillText(l,w/2,y); y+=40; }
+    if (opt.photo){ g.fillStyle='#2b2b2b'; g.fillRect(w/2-110,180,220,260); g.fillStyle='#4d4a44'; g.beginPath(); g.arc(w/2,280,62,0,7); g.fill(); g.fillRect(w/2-90,350,180,90); g.fillStyle='rgba(0,0,0,.35)'; for (let i=0;i<40;i++) g.fillRect(w/2-110,180+Math.random()*260,220,2); }
+    if (opt.stamp){ g.save(); g.translate(w*.68,h*.82); g.rotate(-.25); g.strokeStyle='rgba(170,20,16,.8)'; g.lineWidth=6; g.strokeRect(-120,-36,240,72); g.fillStyle='rgba(170,20,16,.8)'; g.font='bold 36px "Courier New",monospace'; g.fillText(opt.stamp,0,12); g.restore(); }
+    g.fillStyle='#b8221c'; g.beginPath(); g.arc(w/2,24,12,0,7); g.fill(); });
+}
+function clockDraw(){
+  const c=ENT.clockTex.userData.c, g=c.getContext('2d'), w=c.width, h=c.height, d=new Date();
+  g.fillStyle='#061008'; g.fillRect(0,0,w,h);
+  const blink=(G.t*2|0)%2, ph=ENT.phase;
+  g.fillStyle='#7dff9c'; g.shadowColor='#7dff9c'; g.shadowBlur=10; g.textAlign='center';
+  g.font='bold 64px "Share Tech Mono",monospace'; g.fillText(String(d.getHours()).padStart(2,'0')+(blink?':':' ')+String(d.getMinutes()).padStart(2,'0'),w/2,78);
+  g.font='22px "Share Tech Mono",monospace'; g.shadowBlur=6;
+  const msg = ph==='insert'||ph==='punched' ? 'ENTRATA REGISTRATA' : ph==='open'||ph==='walk' ? 'BUON LAVORO #'+pad(S.emp) : (blink?'INSERIRE CARTELLINO':'');
+  g.fillText(msg,w/2,118); g.shadowBlur=0; g.fillStyle='rgba(0,0,0,.25)'; for (let y=0;y<h;y+=3) g.fillRect(0,y,w,1);
+  ENT.clockTex.needsUpdate=true;
+}
+function buildEntrance(){
+  if (ENT.built) return; ENT.built=true;
+  const g=new THREE.Group(); g.position.copy(ENT_O); scene.add(g); ENT.g=g;
+  const E=ENVTEX, std=(t,rep,col,o={})=>{ const mk=x=>{ if (!x) return null; const y=x.clone(); y.needsUpdate=true; y.repeat.set(rep[0],rep[1]); return y; };
+    return new THREE.MeshStandardMaterial(Object.assign({ map:t?mk(t.c):null, normalMap:t?mk(t.n):null, roughnessMap:t?mk(t.rg):null, color:col||0xffffff, roughness:1, metalness:0, envMapIntensity:.5 }, o)); };
+  const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0,par=g)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=m.receiveShadow=true; par.add(m); return m; };
+  // stanza: muro di fronte, pareti, pavimento, soffitto
+  add(new THREE.PlaneGeometry(4.4,3), std(E.concrete_wall_006,[2.2,1.5],0xb8b2a6), 0,1.5,-1.65);
+  add(new THREE.PlaneGeometry(4,3), std(E.concrete_wall_006,[2,1.5],0x9d978c), -2.1,1.5,.2, 0,PI/2,0);
+  add(new THREE.PlaneGeometry(4,3), std(E.concrete_wall_006,[2,1.5],0x9d978c), 2.1,1.5,.2, 0,-PI/2,0);
+  add(new THREE.PlaneGeometry(4.4,4), std(E.concrete_floor_worn_001,[2.2,2],0x8a857c,{roughness:.7}), 0,0,.2, -PI/2,0,0);
+  add(new THREE.PlaneGeometry(4.4,4), std(null,[1,1],0x1a1a1a), 0,2.7,.2, PI/2,0,0);
+  // fascia di vernice e scritte sul muro
+  add(new THREE.PlaneGeometry(4.4,.9), std(null,[1,1],0x3d4a3a,{roughness:.6}), 0,.45,-1.64);
+  const sten=entTex(1024,256,(c,w,h)=>{ c.fillStyle='rgba(0,0,0,0)'; c.clearRect(0,0,w,h); c.fillStyle='rgba(225,220,205,.85)'; c.font='bold 92px "Courier New",monospace'; c.textAlign='left'; c.fillText('INGRESSO PERSONALE',20,120); c.font='bold 46px "Courier New",monospace'; c.fillStyle='rgba(200,40,30,.85)'; c.fillText('VIETATO L\'ACCESSO AI NON AUTORIZZATI',22,200); });
+  add(new THREE.PlaneGeometry(1.7,.42), new THREE.MeshStandardMaterial({ map:sten, transparent:true, roughness:.9 }), -.55,2.25,-1.635);
+  // marcatempo
+  const ck=new THREE.Group(); ck.position.set(-.35,1.42,-1.56); g.add(ck);
+  const sh=new THREE.Shape(); const W=.34,H=.44,r=.03; sh.moveTo(-W/2+r,-H/2); sh.lineTo(W/2-r,-H/2); sh.quadraticCurveTo(W/2,-H/2,W/2,-H/2+r); sh.lineTo(W/2,H/2-r); sh.quadraticCurveTo(W/2,H/2,W/2-r,H/2); sh.lineTo(-W/2+r,H/2); sh.quadraticCurveTo(-W/2,H/2,-W/2,H/2-r); sh.lineTo(-W/2,-H/2+r); sh.quadraticCurveTo(-W/2,-H/2,-W/2+r,-H/2);
+  add(new THREE.ExtrudeGeometry(sh,{ depth:.14, bevelEnabled:true, bevelThickness:.01, bevelSize:.01, bevelSegments:3 }), new THREE.MeshStandardMaterial({ color:0xb9ac8c, roughness:.45, metalness:.35 }), 0,0,-.02,0,0,0,ck);
+  add(new THREE.BoxGeometry(.26,.06,.1), new THREE.MeshStandardMaterial({ color:0x111111, roughness:.6 }), 0,.235,.06,0,0,0,ck); // bocca della fessura
+  add(new THREE.BoxGeometry(.2,.012,.03), new THREE.MeshBasicMaterial({ color:0x000000 }), 0,.266,.06,0,0,0,ck);
+  ENT.clockTex=entTex(320,140,()=>{}); clockDraw();
+  add(new THREE.PlaneGeometry(.24,.105), new THREE.MeshBasicMaterial({ map:ENT.clockTex, color:new THREE.Color(1.4,1.4,1.4) }), 0,.09,.131,0,0,0,ck);
+  const lab=entTex(512,256,(c,w,h)=>{ c.fillStyle='#b9ac8c'; c.fillRect(0,0,w,h); c.fillStyle='#2a2218'; c.textAlign='center'; c.font='bold 46px "Courier New",monospace'; c.fillText('MERIDIAN',w/2,70); c.font='26px "Courier New",monospace'; c.fillText('RILEVAZIONE PRESENZE',w/2,112); c.fillStyle='#a3241c'; c.font='bold 30px "Courier New",monospace'; c.fillText('▲ CARTELLINO ▲',w/2,190); });
+  add(new THREE.PlaneGeometry(.26,.13), new THREE.MeshStandardMaterial({ map:lab, roughness:.6 }), 0,-.11,.131,0,0,0,ck);
+  ENT.led=add(new THREE.SphereGeometry(.008,8,6), new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.2,.1) }), .13,.18,.13,0,0,0,ck);
+  ENT.ck=ck; ENT.slot.set(-.35,1.42+.29,-1.56+.06).add(ENT_O);
+  // rastrelliera dei cartellini
+  const rk=new THREE.Group(); rk.position.set(-1.05,1.38,-1.6); g.add(rk); const mm=new THREE.MeshStandardMaterial({ color:0x6c6f72, roughness:.5, metalness:.7 });
+  add(new THREE.BoxGeometry(.5,.92,.02),mm,0,0,0,0,0,0,rk);
+  const cards=[]; for (let col=0;col<2;col++) for (let row=0;row<6;row++){ const n=31+col*6+row, y=.36-row*.145, x=-.12+col*.24;
+    add(new THREE.BoxGeometry(.2,.03,.05),mm,x,y-.05,.03,0,0,0,rk);
+    const own = n===Math.min(S.emp,42), dead = n<S.emp;
+    if (n>S.emp && !own) continue;
+    const cm=add(new THREE.PlaneGeometry(.075,.15), new THREE.MeshStandardMaterial({ map:cardTex(own?S.emp:n,own,dead), roughness:.8, side:THREE.DoubleSide }), x,y+.03+(own?.03:0),.045,-.08,0,(Math.random()-.5)*.06,rk);
+    if (own){ ENT.card=cm; cm.castShadow=false; }
+    cards.push(cm); }
+  if (!ENT.card){ ENT.card=add(new THREE.PlaneGeometry(.075,.15), new THREE.MeshStandardMaterial({ map:cardTex(S.emp,true,false), roughness:.8, side:THREE.DoubleSide }), .12,-.36+.06,.045,-.08,0,0,rk); }
+  ENT.card.userData.act='card'; ENT.hits.push(ENT.card); ENT.cardPar=rk; ENT.card.updateMatrixWorld(true); ENT.card.getWorldPosition(ENT.home);
+  // bacheca di sughero con avvisi
+  const corkT=entTex(512,384,(c,w,h)=>{ c.fillStyle='#8b6a44'; c.fillRect(0,0,w,h); for (let i=0;i<9000;i++){ c.fillStyle=`rgba(${Math.random()<.5?40:200},${Math.random()<.5?25:150},10,${Math.random()*.25})`; c.fillRect(Math.random()*w,Math.random()*h,2,2); } c.strokeStyle='#4b3620'; c.lineWidth=18; c.strokeRect(0,0,w,h); });
+  const bd=new THREE.Group(); bd.position.set(.52,1.52,-1.62); g.add(bd); add(new THREE.BoxGeometry(.86,.62,.025), new THREE.MeshStandardMaterial({ map:corkT, roughness:.95 }), 0,0,0,0,0,0,bd);
+  const note=(tex,x,y,rz,act,w=.2)=>{ const n=add(new THREE.PlaneGeometry(w,w*1.33), new THREE.MeshStandardMaterial({ map:tex, roughness:.85 }), x,y,.016,0,0,rz,bd); n.userData.act=act; ENT.hits.push(n); return n; };
+  note(noteTex('REGOLAZIONI',['POSTAZIONE','','Qualità','Luminosità','Volume','Sensibilità','','compilare e','firmare']),-.27,.02,.04,'settings');
+  note(noteTex('REGOLAMENTO',['DEL TURNO','','1. Timbrare','2. Pulire','3. Rientrare','   prima dello','   zero','4. Non aprire'],{ stamp:'OBBLIGATORIO' }),-.03,.0,-.05,'rules');
+  note(noteTex('SCOMPARSO',['',' ','','','','','','','Dip. #0031','Chiunque abbia','informazioni...'],{ photo:true, bg:'#e6e1d0' }),.21,.03,.06,'missing',.18);
+  note(noteTex('CREDITI',['RESIDUI','','Creato da','AgonyApp','','grazie per','il servizio']),.36,-.16,-.1,'credits',.13);
+  // porta del personale
+  const dg=new THREE.Group(); dg.position.set(1.55,0,-1.6); g.add(dg); ENT.doorPiv=new THREE.Group(); ENT.doorPiv.position.set(-.45,0,0); dg.add(ENT.doorPiv);
+  const dm=std(E.painted_metal_shutter,[1,2],0x5a6a73,{ metalness:.5, roughness:.7 });
+  ENT.door=add(new THREE.BoxGeometry(.9,2.1,.05),dm,.45,1.05,.0,0,0,0,ENT.doorPiv); ENT.door.userData.act='door'; ENT.hits.push(ENT.door);
+  add(new THREE.BoxGeometry(.04,.3,.04), new THREE.MeshStandardMaterial({ color:0xbbbbbb, metalness:1, roughness:.25 }), .82,1.0,.05,0,0,0,ENT.doorPiv);
+  const sign=entTex(512,256,(c,w,h)=>{ c.fillStyle='#d8d2c0'; c.fillRect(0,0,w,h); c.fillStyle='#a3241c'; c.fillRect(0,0,w,70); c.fillStyle='#fff'; c.font='bold 44px "Courier New",monospace'; c.textAlign='center'; c.fillText('ATTENZIONE',w/2,52); c.fillStyle='#1a1a1a'; c.font='bold 34px "Courier New",monospace'; c.fillText('SOLO PERSONALE',w/2,130); c.font='26px "Courier New",monospace'; c.fillText('accesso con cartellino',w/2,180); c.fillText('timbrato',w/2,214); });
+  add(new THREE.PlaneGeometry(.42,.21), new THREE.MeshStandardMaterial({ map:sign, roughness:.7 }), .45,1.55,.03,0,0,0,ENT.doorPiv);
+  [[-.47],[.47]].forEach(([x])=>add(new THREE.BoxGeometry(.06,2.2,.1), new THREE.MeshStandardMaterial({ color:0x2b2f33, metalness:.6, roughness:.5 }), x,1.08,0,0,0,0,dg));
+  add(new THREE.BoxGeometry(1,.06,.1), new THREE.MeshStandardMaterial({ color:0x2b2f33, metalness:.6, roughness:.5 }), 0,2.16,0,0,0,0,dg);
+  add(new THREE.PlaneGeometry(1,2.1), new THREE.MeshBasicMaterial({ color:0x000000 }), 0,1.05,-.06,0,0,0,dg);
+  ENT.lock=add(new THREE.BoxGeometry(.08,.13,.03), new THREE.MeshStandardMaterial({ color:0x1d1f22, roughness:.5 }), -.6,1.2,.02,0,0,0,dg);
+  ENT.lockLed=add(new THREE.SphereGeometry(.009,8,6), new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.15,.1) }), -.6,1.24,.04,0,0,0,dg);
+  // telecamera di sorveglianza
+  const cc=new THREE.Group(); cc.position.set(1.7,2.5,-1.3); g.add(cc); add(new THREE.BoxGeometry(.06,.06,.18), new THREE.MeshStandardMaterial({ color:0xd8d8d0, roughness:.5 }), 0,0,0,0,0,0,cc); add(new THREE.CylinderGeometry(.022,.022,.02,12), new THREE.MeshStandardMaterial({ color:0x050505, roughness:.1, metalness:.5 }), 0,0,.1,PI/2,0,0,cc);
+  ENT.ccLed=add(new THREE.SphereGeometry(.006,6,4), new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.1,.1) }), .02,.03,.09,0,0,0,cc); ENT.cctv=cc;
+  // neon
+  ENT.tube=add(new THREE.BoxGeometry(1.2,.04,.06), new THREE.MeshBasicMaterial({ color:new THREE.Color(2.4,2.4,2.2) }), -.3,2.62,-1.0);
+  // arredi veri
+  const kit=(t,x,z,ry)=>{ const m=new THREE.Group(); for (const [geo,mat] of (KITS[t]||[])){ const mm2=new THREE.Mesh(geo,mat); mm2.castShadow=mm2.receiveShadow=true; m.add(mm2); } m.position.set(x,0,z); m.rotation.y=ry; g.add(m); };
+  kit('sign',.85,-1.05,-.5); kit('bag',-1.75,-1.3,.8); kit('ext',-1.8,-1.4,0);
+  g.traverse(o=>{ if (o.isMesh) o.matrixAutoUpdate=true; });
+}
+function startTitle(){
+  buildEntrance(); G.state='title'; G.titleT=0; ENT.phase='idle'; ENT.t=0; ENT.doorA=0; ENT.walk=0; ENT.lx=ENT.ly=0;
+  if (ENT.card){ ENT.cardPar.attach(ENT.card); ENT.card.position.copy(ENT.cardPar.worldToLocal(ENT.home.clone())); ENT.card.rotation.set(-.08,0,0); }
+  L.group && (L.group.visible=false); $('#boot').classList.add('live'); show(H.hud,false);
+}
+function updTitle(dt){
+  G.titleT+=dt; ENT.t+=dt; const o=ENT_O;
+  // respiro e leggero sguardo col dito
+  const sway=Math.sin(G.titleT*.6)*.012, wk=ENT.walk;
+  P.vx=P.vz=0; P.x=o.x+lerp(0,1.3,wk)+Math.sin(G.titleT*.37)*.01; P.z=o.z+lerp(.25,-1.9,wk);
+  P.yaw=lerp(ENT.lx*.35+sway, wk>0?-.15:0, Math.min(1,wk*3)); P.pitch=-.05+ENT.ly*.2+Math.sin(G.titleT*.5)*.008;
+  // luci della scena: neon che sfarfalla e lampada rossa della porta
+  const p0=POOL[0].l, p1=POOL[1].l, p2=POOL[2].l; ENT.tubeT-=dt;
+  let f=1; if (ENT.tubeT<0){ ENT.tubeT=rnd(.03,Math.random()<.15?.25:2.2); ENT.flk=Math.random()<.25; if (ENT.flk && Math.random()<.5) A.play('flicker',{vol:.25,dur:.6}); }
+  if (ENT.flk) f=Math.random()<.5?.15:1;
+  p0.position.set(o.x-.3,2.45,o.z-1.0); p0.color.setRGB(1,.97,.9); p0.intensity=5.2*f; p0.distance=7; p0.decay=1.6;
+  p1.position.set(o.x+1.1,2.1,o.z-1.2); p1.color.setRGB(1,.2,.12); p1.intensity=ENT.phase==='open'||ENT.phase==='walk'?0:1.2; p1.distance=3;
+  p2.position.set(o.x+1.55,1.2,o.z-1.9); p2.color.setRGB(.5,.6,.8); p2.intensity=ENT.doorA*3; p2.distance=4;
+  ENT.tube.material.color.setScalar(2.4*f);
+  if (ENT.ccLed) ENT.ccLed.visible=(G.t*1.3%1)<.5; if (ENT.led) ENT.led.material.color.setRGB(ENT.phase==='idle'||ENT.phase==='drag'?3:.1, ENT.phase==='idle'||ENT.phase==='drag'?.2:3,.1);
+  if (ENT.cctv){ const tx=P.x-(o.x+1.7), tz=P.z-(o.z-1.3); ENT.cctv.rotation.y=lerp(ENT.cctv.rotation.y,Math.atan2(tx,tz),dt*1.5); ENT.cctv.rotation.x=.35; }
+  if ((ENT.clkT=(ENT.clkT||0)-dt)<=0){ ENT.clkT=.25; clockDraw(); }
+  // il cartellino invita a essere preso
+  if (ENT.phase==='idle' && ENT.card){ ENT.card.position.y = ENT.cardPar.worldToLocal(ENT.home.clone()).y + Math.max(0,Math.sin(G.titleT*2.4))*.012; }
+  if (ENT.phase==='insert'){ ENT.t2+=dt; const k=clamp(ENT.t2/.35,0,1); const s=ENT.slot; ENT.card.position.set(s.x, lerp(s.y+.08,s.y-.04,k*k), s.z); ENT.card.rotation.set(0,0,0);
+    if (ENT.t2>.35 && !ENT.stamped){ ENT.stamped=true; A.play('punch_a',{vol:1}); A.play('punch_b',{vol:.8,w:.08}); vib([60,40,30]); G.shake=.04; ENT.card.material.map=cardTex(S.emp,true,false); }
+    if (ENT.t2>.9){ const k2=clamp((ENT.t2-.9)/.3,0,1); ENT.card.position.y=lerp(s.y-.04,s.y+.06,k2); }
+    if (ENT.t2>1.4){ ENT.phase='open'; ENT.t2=0; A.play('buzzer_unlock',{vol:.7,dur:1.4}); ENT.lockLed.material.color.setRGB(.1,3,.2); vib([30]); } }
+  if (ENT.phase==='open'){ ENT.t2+=dt; if (ENT.t2>.6){ ENT.doorA=Math.min(1,ENT.doorA+dt*.8); ENT.doorPiv.rotation.y=-ENT.doorA*1.5; if (!ENT.creak){ ENT.creak=true; A.play('door_motor',{vol:.35,rate:.7}); } }
+    if (ENT.t2>1.6){ ENT.phase='walk'; ENT.t2=0; } }
+  if (ENT.phase==='walk'){ ENT.t2+=dt; ENT.walk=Math.min(1,ENT.walk+dt*.45); if (ENT.t2>1.5 && !ENT.faded){ ENT.faded=true; fade(true); setTimeout(()=>{ enterWork(); fade(false); },650); } }
+}
+function entRay(e){
+  const [x,y]=gp(e), W=gameW(), Hh=gameH(); const nd=new THREE.Vector2(x/W*2-1, -(y/Hh)*2+1); const rc=new THREE.Raycaster(); rc.setFromCamera(nd,camera);
+  const h=rc.intersectObjects(ENT.hits,false)[0]; return { h, rc, x, y };
+}
+function entPlaneHit(rc){ const pl=new THREE.Plane(new THREE.Vector3(0,0,1), -(ENT_O.z-1.47)); const v=new THREE.Vector3(); return rc.ray.intersectPlane(pl,v)?v:null; }
+function entDown(e){
+  if (G.state!=='title' || ENT.phase!=='idle') return;
+  if (!A.AU.ctx){ A.auInit(S.set.vol); }
+  if (!ENT.started){ ENT.started=true; goFS(); $('#boot').classList.add('gone'); setTimeout(()=>{ A.setRain && A.setRain(1); A.setAmb(1,.25); },300);
+    if (!S.introSeen){ ENT.phase='cine'; playCine(introShots(), ()=>{ S.introSeen=true; save(); startTitle(); A.setAmb(1,.25); setTimeout(()=>toast('Timbra il cartellino: prendilo e infilalo nel marcatempo'),900); }); return; }
+    setTimeout(()=>toast(S.shifts?'Bentornato. Timbra il cartellino.':'Prendi il tuo cartellino e infilalo nel marcatempo'),700); }
+  const { h, rc, x, y }=entRay(e); ENT.down=[x,y,ENT.lx,ENT.ly];
+  if (!h) return; const act=h.object.userData.act;
+  if (act==='card'){ ENT.phase='drag'; ENT.drag=true; scene.attach(ENT.card); A.play('paper',{vol:.6}); vib([15]); return; }
+  if (act==='settings'){ A.play('paper',{vol:.7}); openForm(); return; }
+  if (act==='rules'){ A.play('paper',{vol:.7}); openNote('REGOLAMENTO DEL TURNO','1. Timbrare il cartellino all\'ingresso.\n2. Rimuovere ogni residuo dagli uffici assegnati.\n3. Rientrare nel locale di servizio prima dello zero e chiudere la porta di sicurezza.\n4. Non aprire la porta di sicurezza per nessun motivo dopo la chiusura.\n5. Non fare domande sui residui.\n\nLa direzione declina ogni responsabilità per il personale rimasto negli uffici.','OBBLIGATORIO'); return; }
+  if (act==='missing'){ A.play('paper',{vol:.7}); openNote('SCOMPARSO','Dipendente #0031 · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta all\'interno degli uffici del Settore A.\n\nMeridian Servizi Integrati comunica che il contratto è stato regolarmente risolto. Si prega di non affiggere altri avvisi in bacheca.',''); return; }
+  if (act==='credits'){ A.play('paper',{vol:.7}); openNote('RESIDUI','Creato da AgonyApp.\n\nMani: WebXR Generic Hand (W3C). Scansione testa "Infinite" di Lee Perry-Smith (CC BY 3.0). Arredi, materiali e suoni: Poly Haven, Freesound e OpenGameArt (CC0). Motore: Three.js.',''); return; }
+  if (act==='door'){ A.play('bang1',{vol:.35,rate:1.4,dur:.3}); toast('La porta è bloccata. Prima timbra.','red'); }
+}
+function entMove(e){
+  if (G.state!=='title') return; const [x,y]=gp(e);
+  if (ENT.phase==='drag' && ENT.drag){ const { rc }=entRay(e); const v=entPlaneHit(rc); if (v){ ENT.card.position.lerp(v,.6); ENT.card.rotation.set(0,0,(x-ENT.down[0])*.0006); }
+    const s=ENT.slot, near=Math.hypot(ENT.card.position.x-s.x, ENT.card.position.y-(s.y+.05))<.09; ENT.ck.children[2].material.color.setRGB(near?.5:.07,near?.4:.07,near?.1:.07); return; }
+  if (ENT.down && ENT.phase==='idle'){ ENT.lx=clamp(ENT.down[2]-(x-ENT.down[0])*.002,-.6,.6); ENT.ly=clamp(ENT.down[3]-(y-ENT.down[1])*.002,-.4,.4); }
+}
+function entUp(e){
+  ENT.down=null; if (ENT.phase!=='drag') return; ENT.drag=false; const s=ENT.slot;
+  if (Math.hypot(ENT.card.position.x-s.x, ENT.card.position.y-(s.y+.05))<.11){ ENT.phase='insert'; ENT.t2=0; ENT.stamped=false; ENT.creak=false; ENT.faded=false; A.play('paper',{vol:.5,rate:1.3}); }
+  else { ENT.phase='idle'; ENT.cardPar.attach(ENT.card); ENT.card.position.copy(ENT.cardPar.worldToLocal(ENT.home.clone())); ENT.card.rotation.set(-.08,0,0); A.play('paper',{vol:.4}); }
+}
+{ const app=$('#app'); app.addEventListener('pointerdown',entDown,true); app.addEventListener('pointermove',entMove,true); ['pointerup','pointercancel'].forEach(ev=>app.addEventListener(ev,entUp,true)); }
+function enterWork(){
+  show($('#boot'),false); show(H.hud,true); if (L.group) L.group.visible=true; A.setRain && A.setRain(0);
+  R.doorOpen=0; R.doorTarget=0; P.x=-.3; P.z=2.6; P.yaw=-PI/2; P.pitch=-.08; P.vx=P.vz=0; G.state='room'; A.tapeStart();
+  const mins=Math.min(360,(Date.now()-S.last)/60000), gain=idleRate()*mins;
+  if (gain>=1 && S.shifts>0){ S.cr+=gain; setTimeout(()=>toast(`La squadra diurna ha guadagnato ₡${fmt(gain)} in tua assenza`,'grn',4000),900); }
+  checkMsgs(true); save(); tutStart();
+}
+// modulo cartaceo delle regolazioni
+function openForm(){
+  const f=$('#form'); const q=S.set.q;
+  f.innerHTML=`<div class="fp"><div class="fh"><b>MERIDIAN</b> · MODULO P-2 · REGOLAZIONI DELLA POSTAZIONE</div>
+  <div class="fr"><span>Qualità immagine</span><label><input type="radio" name="q" value="0" ${q===0?'checked':''}> Bassa</label><label><input type="radio" name="q" value="1" ${q===1?'checked':''}> Media</label><label><input type="radio" name="q" value="2" ${q===2?'checked':''}> Alta</label></div>
+  <div class="fr"><span>Luminosità</span><input type="range" min="0.5" max="2.2" step="0.05" value="${S.set.bright}" data-s="bright"></div>
+  <div class="fr"><span>Sensibilità</span><input type="range" min="0.3" max="2.5" step="0.05" value="${S.set.sens}" data-s="sens"></div>
+  <div class="fr"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${S.set.vol}" data-s="vol"></div>
+  <div class="fr"><span>Effetti bodycam</span><label><input type="checkbox" data-t="body" ${S.set.body?'checked':''}> attivi</label><span>Musica</span><label><input type="checkbox" data-t="music" ${S.set.music?'checked':''}> attiva</label></div>
+  <div class="fs">Firma del dipendente: <i>#${pad(S.emp)}</i></div><button class="fb" id="formX">FIRMA E RIPONI</button></div>`;
+  show(f,true); requestAnimationFrame(()=>f.classList.add('on'));
+  f.oninput=e=>{ const t=e.target; if (t.name==='q'){ S.set.q=+t.value; applyQuality(); }
+    if (t.dataset.s){ const v=+t.value; S.set[t.dataset.s]=v; if (t.dataset.s==='bright') renderer.toneMappingExposure=v; if (t.dataset.s==='vol') A.setVol(v); }
+    if (t.dataset.t){ S.set[t.dataset.t]=t.checked; applyQuality(); } save(); };
+  $('#formX').onclick=()=>{ A.play('paper',{vol:.6}); f.classList.remove('on'); setTimeout(()=>show(f,false),350); };
+}
+function openNote(title, body, stamp){
+  closeInspect(true); const obj={ g:new THREE.Group(), doc:true }; obj.g.add(docMesh(title, body, { stamp, sub:'Bacheca del personale' }));
+  $('#inspT').textContent=title; const el=$('#inspD'); clearInterval(el._iv); el.textContent='';
+  INS.doc=true; INS.g=obj.g; INS.rx=0; INS.ry=0; INS.g.position.set(-.045,0,-.3); INS.g.scale.setScalar(.72); camera.add(INS.g); show($('#insp'),true); $('#insp').classList.add('doc');
+}
+// ================= PRIMO TURNO: FORMAZIONE SUL CAMPO =================
+const TUT={ on:false, step:0, t:0, hold:false, said:{} };
+function sup(text, d=5200){ A.staticNoise(.25); setTimeout(()=>toast('SUPERVISORE · '+text,'sup',d),220); vib([20,40,20]); }
+function tutStart(){ if (S.tutDone || S.shifts>0) { TUT.on=false; return; } Object.assign(TUT,{ on:true, step:0, t:0, hold:false, said:{} }); setTimeout(()=>sup('Qui il supervisore. Primo turno, niente panico. Abbassa lo sguardo sul polso sinistro.'),1400); }
+function tutUpd(dt){
+  if (!TUT.on) return; TUT.t+=dt; const st=TUT.step;
+  const next=(msg,d)=>{ TUT.step++; TUT.t=0; if (msg) sup(msg,d); };
+  if (st===0){ if (DEV.up>.8){ TUT.lk=(TUT.lk||0)+dt; if (TUT.lk>.6) next('Quello è il tuo TRACK-7: tempo del turno, residui, radar. Ora siediti al terminale sulla scrivania e avvia il turno.',6500); } else if (TUT.t>9 && !TUT.said.a){ TUT.said.a=1; sup('Il polso sinistro. Guarda in basso.'); } }
+  else if (st===1){ if (G.state==='shift'){ TUT.hold=true; next('Il timer resta fermo finché non pulisci il primo residuo. Segui il puntino sul radar.',6000); } }
+  else if (st===2){ const t=G.target; if (t && Math.hypot(t.x-P.x,t.z-P.z)<2.6) next('Tieni premuto PULISCI finché non resta niente.',4500); $('#btnClean').classList.toggle('pulse',false); }
+  else if (st===3){ $('#btnClean').classList.add('pulse'); if (G.cleaned>=1){ $('#btnClean').classList.remove('pulse'); TUT.hold=false; next('Bene. Il turno è iniziato. Quando il TRACK-7 diventa rosso torna nel locale e chiudi la porta. Non restare dentro.',7000); } }
+  else if (st===4){ if (G.state==='after' && !TUT.said.b){ TUT.said.b=1; setTimeout(()=>sup('Qualunque cosa tu senta, non aprire.',4500),900); } if (G.state==='room' && TUT.said.b){ S.tutDone=true; save(); TUT.on=false; setTimeout(()=>sup('Buon lavoro, #'+pad(S.emp)+'. Domani alla stessa ora.',4500),1200); }
+    if (G.state==='dead' || G.state==='dying'){ TUT.on=false; } }
+}
+
 // ================= UPDATE =================
 let lastSave=0;
 function update(dt){
@@ -2098,7 +2323,7 @@ function update(dt){
   if (L.group) L.group.visible = !(R.doorOpen<.01 && inRoom());
   // --- stati ---
   if (G.state==='shift' && play){
-    G.time-=dt;
+    if (!TUT.hold) G.time-=dt;
     if (P.z<-.6) G.left=true;
     if (G.left && P.z>.5) beginClosing();
     else if (G.time<=0){ G.time=0; if (P.z>.2) beginClosing(); else beginDying(); }
@@ -2125,8 +2350,8 @@ function update(dt){
   if (G.state==='after'){
     G.afterT+=dt;
     for (const b of G.bangs) if (!b.done && G.afterT>=b.t){ b.done=true; A.bang(0,b.p); vib([Math.round(70*b.p)]); R.doorKick=.05*b.p; G.shake=Math.max(G.shake,.1*b.p); R.flick=.45; }
-    G.danger=lerp(G.danger, G.afterT>4&&G.afterT<10?.18:0, dt*2);
-    if (G.afterT>12) endAfter();
+    G.danger=lerp(G.danger, G.afterT>4&&G.afterT<12?.2:0, dt*2);
+    if (G.afterT>(A.hasBank()?17:12)) endAfter();
   }
   if (G.state==='dying') updHunt(dt);
   if (G.state==='jump') updJump(dt);
@@ -2158,7 +2383,7 @@ function update(dt){
   if (audNow){ A.setAmb(inOff?1:.6, G.state==='shift'?.3+(1-G.time/Math.max(1,G.tmax))*.7:G.state==='dying'?1:G.state==='after'?.6:.15); A.setScrub(G.cleaning?1:0, G.t); }
   // --- vari ---
   updDevice(dt); updFocus(); updLens(dt); updInspect(dt); FXU.uGlitch.value=Math.max(0,FXU.uGlitch.value-dt*.8);
-  updFixtures(dt); if (G.state!=='jump') updPool(dt); if (L.group) updMesses(dt); updParticles(dt); updDust(dt); updWet(dt); updMini(dt);
+  updFixtures(dt); if (G.state!=='jump' && G.state!=='title') updPool(dt); tutUpd(dt); if (L.group) updMesses(dt); updParticles(dt); updDust(dt); updWet(dt); updMini(dt);
   if (phoneLed && phoneLed.visible) phoneLed.scale.setScalar((G.t*3|0)%2?1:.3);
   // audio 3D: ascoltatore, ronzio dei neon vicini, colonna sonora
   if (audNow){ A.listen(P.x,1.62,P.z,P.yaw); POOL.forEach((e,i)=>A.setHum(i, e.l.position.x, e.l.position.z, e.fix && L.group && L.group.visible ? e.fade*Math.max(0,e.fix.cur) : 0)); }
@@ -2241,19 +2466,8 @@ function boot(){
     camera.position.set(P.x,1.62,P.z); camera.rotation.set(P.pitch,P.yaw,0);
     composer.render(.016);
     window.__ready=true; startTitle();
-    btn.disabled=false; btn.textContent=S.shifts||S.deaths?'TORNA AL LAVORO':'ACCETTA L\'INCARICO';
-    msg.textContent='Consigliate le cuffie. Il gioco va a schermo intero in orizzontale.';
+    $('#boot').classList.add('ready'); msg.textContent='Tocca per entrare in servizio · consigliate le cuffie';
   }, 60);
-  btn.onclick=()=>{
-    A.auInit(S.set.vol); goFS();
-    show($('#boot'),false); show(H.hud,true);
-    R.doorOpen=0; R.doorTarget=0; P.x=-.3; P.z=2.6; P.yaw=-PI/2; P.pitch=-.08; G.state='room'; A.tapeStart();
-    if (!S.introSeen){ playCine(introShots(), ()=>endIntro(false)); }
-    const mins=Math.min(360,(Date.now()-S.last)/60000), gain=idleRate()*mins;
-    if (gain>=1 && S.shifts>0){ S.cr+=gain; setTimeout(()=>toast(`La squadra diurna ha guadagnato ₡${fmt(gain)} in tua assenza`,'grn',4000),900); }
-    checkMsgs(true); save();
-    if (S.introSeen) setTimeout(()=>toast(S.shifts?'Bentornato.':'Usa il terminale sulla scrivania'),600);
-  };
   requestAnimationFrame(frame);
 }
 boot();

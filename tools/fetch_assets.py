@@ -59,20 +59,22 @@ if mode == 'sfx':
             hits = [page[max(0,m.start()-250):m.end()+40] for m in re.finditer(r'previews/[0-9]+/[0-9_]+-[lh]q\.mp3', page)][:3]
             print('DEBUG len', len(page), 'mp3 hits', len(re.findall(r'-[lh]q\.mp3', page)))
             for h in hits: print('DEBUG', h.replace('\n',' '))
-        players = re.findall(r'<div[^>]*class="bw-player[^"]*"[^>]*>', page)
-        n = 0
-        for p in players:
-            a = dict(re.findall(r'data-([a-z\-]+)="([^"]*)"', p))
-            mp3 = a.get('mp3', '').replace('-lq.mp3', '-hq.mp3')
-            if not mp3: continue
-            dur = float(a.get('duration', '0') or 0)
+        n = 0; seen = set()
+        for m in re.finditer(r'data-mp3="(https://cdn\.freesound\.org/previews/[^"]+-lq\.mp3)"', page):
+            mp3 = m.group(1).replace('-lq.mp3', '-hq.mp3')
+            if mp3 in seen: continue
+            seen.add(mp3)
+            win = page[max(0, m.start()-3000):m.end()+1500]
+            sid = (re.findall(r'/sounds/(\d+)/', win) or [''])[-1]
+            dur = re.findall(r'data-duration="([0-9.]+)"', win); dur = float(dur[-1]) if dur else 0
+            tit = re.findall(r'data-title="([^"]*)"', win); tit = html.unescape(tit[-1]) if tit else ''
             if dur > 40: continue
             try:
                 data = get(mp3)
             except Exception as e:
                 print('ERR mp3', e); continue
             fn = f'{key}_{n}.mp3'; (out / fn).write_bytes(data)
-            rows.append(f"{fn}\t{a.get('sound-id','')}\t{html.unescape(a.get('title',''))}\t{dur:.1f}")
+            rows.append(f"{fn}\t{sid}\t{tit}\t{dur:.1f}")
             n += 1
             if n >= int(os.environ.get('PER', '3')): break
         print(key, n)

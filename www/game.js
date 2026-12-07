@@ -667,7 +667,7 @@ function loadAssets(){
   const ld=new GLTFLoader(), tl=new THREE.TextureLoader();
   const get=u=>new Promise(r=>ld.load(u,g=>r(g),undefined,()=>r(null)));
   const tex=u=>new Promise(r=>tl.load(u,t=>r(t),undefined,()=>r(null)));
-  return Promise.all([get('models/hand_l.glb'),get('models/hand_r.glb'),get('models/head.glb'),tex('models/head_col.jpg'),tex('models/head_nrm.jpg')]).then(([l,r,h,hc,hn])=>{
+  return Promise.all([get('models/hand_l.json'),get('models/hand_r.json'),get('models/head.json'),tex('models/head_col.jpg'),tex('models/head_nrm.jpg')]).then(([l,r,h,hc,hn])=>{
     Object.assign(ASSETS,{ handL:l, handR:r, head:h, headCol:hc, headNrm:hn }); if (hc){ hc.colorSpace=THREE.SRGBColorSpace; hc.flipY=false; } if (hn) hn.flipY=false; });
 }
 const FINGERS={ thumb:['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip'],

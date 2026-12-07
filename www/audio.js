@@ -230,3 +230,9 @@ export function musicTick(dt, ten, on){
   MUS.next-=dt; if (MUS.next<=0){ MUS.next=lp_(13,5,ten)+Math.random()*4; padChord(CH[Math.floor(Math.random()*CH.length)], lp_(8,4.5,ten), .045+ten*.05); if (ten>.5 && Math.random()<.45) screech(ten); }
   if (ten>.72){ MUS.pulse-=dt; if (MUS.pulse<=0){ MUS.pulse=lp_(1.05,.42,(ten-.72)/.28); drum(.22+ten*.22); } }
 }
+// ===== suoni dell'interfaccia VHS =====
+export function osdBeep(cls){ if (!ctx) return; const t=T(), f=cls==='red'?520:cls==='item'?1320:cls==='grn'?990:1700; const o=osc('square',f), g=gain(), lp=filt('lowpass',3000); o.connect(lp); lp.connect(g); g.connect(AU.sfx); env(g,t,.002,.03,.03,.03); o.start(t); o.stop(t+.1); if (cls==='red'){ const o2=osc('square',f*.75), g2=gain(); o2.connect(g2); g2.connect(AU.sfx); env(g2,t+.12,.002,.03,.05,.03); o2.start(t+.12); o2.stop(t+.25); } }
+export function rewind(){ if (!ctx) return; const t=T(), n=noise(false), b=filt('bandpass',800,1.5), g=gain(); n.connect(b); b.connect(g); g.connect(AU.sfx); b.frequency.setValueAtTime(400,t); b.frequency.exponentialRampToValueAtTime(5000,t+1.3); env(g,t,.05,.25,1.1,.2); n.start(t); n.stop(t+1.5);
+  const o=osc('sawtooth',90), og=gain(), f=filt('lowpass',600); o.connect(f); f.connect(og); og.connect(AU.sfx); o.frequency.setValueAtTime(60,t); o.frequency.exponentialRampToValueAtTime(900,t+1.3); env(og,t,.05,.08,1.1,.2); o.start(t); o.stop(t+1.5); }
+export function staticNoise(d=2){ if (!ctx) return; const t=T(), n=noise(false), b=filt('highpass',800), g=gain(); n.connect(b); b.connect(g); g.connect(AU.sfx); env(g,t,.01,.22,d,.4); n.start(t); n.stop(t+d+.5); }
+export function tapeStart(){ if (!ctx) return; const t=T(); clunk(0); const o=osc('sawtooth',40), g=gain(), f=filt('lowpass',400); o.connect(f); f.connect(g); g.connect(AU.sfx); o.frequency.setValueAtTime(30,t+.2); o.frequency.linearRampToValueAtTime(120,t+1.1); env(g,t+.2,.1,.08,.6,.3); o.start(t+.2); o.stop(t+1.4); }

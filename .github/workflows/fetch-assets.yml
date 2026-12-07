@@ -14,6 +14,14 @@ on:
         description: 'Poly Haven texture ids (spazio)'
         required: false
         default: ''
+      queries:
+        description: 'JSON chiave->ricerca Freesound'
+        required: false
+        default: ''
+      oga:
+        description: 'file OpenGameArt'
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -21,12 +29,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install pillow
+      - run: pip install pillow && sudo apt-get install -y ffmpeg >/dev/null
       - name: Fetch
         env:
           MODE: ${{ github.event.inputs.mode }}
           MODELS: ${{ github.event.inputs.models }}
           TEXTURES: ${{ github.event.inputs.textures }}
+          QUERIES: ${{ github.event.inputs.queries }}
+          OGA: ${{ github.event.inputs.oga }}
         run: python3 tools/fetch_assets.py
       - name: Commit
         run: |

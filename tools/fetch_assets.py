@@ -13,7 +13,7 @@ if mode == 'list':
             out.append(f"{t}\t{k}\t{v.get('name','')}\t{'|'.join(v.get('categories',[]))}\t{'|'.join(v.get('tags',[]))}\t{v.get('polycount','')}")
     pathlib.Path('tools/polyhaven_list.tsv').write_text('\n'.join(out), encoding='utf-8')
     print(len(out), 'voci')
-else:
+elif mode == 'get':
     root = pathlib.Path('www/models/ph'); root.mkdir(parents=True, exist_ok=True)
     for mid in os.environ.get('MODELS', '').split():
         f = json.loads(get(f'https://api.polyhaven.com/files/{mid}'))
@@ -42,3 +42,51 @@ else:
                 im = Image.open(io.BytesIO(get(src['url']))).convert('RGB'); im.thumbnail((1024, 1024))
                 im.save(troot / f'{tid}_{want}.jpg', quality=85)
         print('texture', tid)
+
+# ---------- SUONI: candidati CC0 da Freesound (anteprime HQ) e pacchetti CC0 di OpenGameArt ----------
+if mode == 'sfx':
+    import re, zipfile, html, subprocess, urllib.parse
+    out = pathlib.Path('tools/sfxcand'); out.mkdir(parents=True, exist_ok=True)
+    Q = json.loads(os.environ.get('QUERIES', '{}') or '{}')
+    rows = []
+    for key, q in Q.items():
+        url = 'https://freesound.org/search/?' + urllib.parse.urlencode({'q': q, 'f': 'license:"Creative Commons 0"', 's': 'Downloads desc'})
+        try:
+            page = get(url).decode('utf-8', 'ignore')
+        except Exception as e:
+            print('ERR', key, e); continue
+        players = re.findall(r'<div[^>]*class="bw-player[^"]*"[^>]*>', page)
+        n = 0
+        for p in players:
+            a = dict(re.findall(r'data-([a-z\-]+)="([^"]*)"', p))
+            mp3 = a.get('mp3', '').replace('-lq.mp3', '-hq.mp3')
+            if not mp3: continue
+            dur = float(a.get('duration', '0') or 0)
+            if dur > 40: continue
+            try:
+                data = get(mp3)
+            except Exception as e:
+                print('ERR mp3', e); continue
+            fn = f'{key}_{n}.mp3'; (out / fn).write_bytes(data)
+            rows.append(f"{fn}\t{a.get('sound-id','')}\t{html.unescape(a.get('title',''))}\t{dur:.1f}")
+            n += 1
+            if n >= int(os.environ.get('PER', '3')): break
+        print(key, n)
+    oga = pathlib.Path('tools/oga'); oga.mkdir(parents=True, exist_ok=True)
+    for fn in os.environ.get('OGA', '').split():
+        try:
+            data = get('https://opengameart.org/sites/default/files/' + fn)
+        except Exception as e:
+            print('ERR oga', fn, e); continue
+        if fn.endswith('.zip'):
+            z = zipfile.ZipFile(io.BytesIO(data)); d = oga / fn[:-4]; d.mkdir(exist_ok=True)
+            for m in z.namelist():
+                if m.lower().endswith(('.wav', '.ogg', '.mp3', '.flac')):
+                    tgt = d / pathlib.Path(m).name
+                    tgt.write_bytes(z.read(m))
+                    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(tgt), '-ac', '1', '-b:a', '96k', str(tgt.with_suffix('.mp3'))])
+                    if tgt.suffix != '.mp3': tgt.unlink()
+        else:
+            tgt = oga / fn; tgt.write_bytes(data)
+        print('oga', fn)
+    pathlib.Path('tools/sfxcand/list.tsv').write_text('\n'.join(rows), encoding='utf-8')

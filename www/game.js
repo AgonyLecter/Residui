@@ -1687,10 +1687,10 @@ function buildDevice(){
   add(new THREE.CylinderGeometry(.004,.005,.04,8),SM(0x111111,.6),g,hx-.04,.072,-.038,0,0,-.5);
   DEV.led=add(new THREE.SphereGeometry(.004,8,6),new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.2,.1) }),g,hx+.044,.062,-.036);
   DEV.c=document.createElement('canvas'); DEV.c.width=448; DEV.c.height=358; DEV.tex=new THREE.CanvasTexture(DEV.c); DEV.tex.colorSpace=THREE.SRGBColorSpace; DEV.tex.anisotropy=4;
-  add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshBasicMaterial({ map:DEV.tex, color:new THREE.Color(1.3,1.3,1.3) }), g, hx, .0625, 0, -PI/2);
-  add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshMatcapMaterial({ matcap:MATCAP_M, transparent:true, opacity:.09, depthWrite:false }), g, hx, .0632, 0, -PI/2);
+  DEV.scr=add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshBasicMaterial({ map:DEV.tex, color:new THREE.Color(1.3,1.3,1.3), polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-4 }), g, hx, .0652, 0, -PI/2);
+  DEV.glass=add(new THREE.PlaneGeometry(.082,.064), new THREE.MeshMatcapMaterial({ matcap:MATCAP_M, transparent:true, opacity:.09, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-6 }), g, hx, .0662, 0, -PI/2);
   DEV.up=0; DEV.v=0;
-  g.traverse(o=>{ if (o.isMesh){ o.castShadow=false; o.receiveShadow=false; o.renderOrder=2; } });
+  g.traverse(o=>{ if (o.isMesh){ o.castShadow=false; o.receiveShadow=false; o.renderOrder=2; } }); DEV.scr.renderOrder=3; DEV.glass.renderOrder=4;
 }
 // ===== TRACK-7: display a colori pieni, animazioni fluide, nessun lampeggio duro =====
 function devRR(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }

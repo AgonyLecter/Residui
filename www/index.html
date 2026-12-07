@@ -7,7 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>RESIDUI</title>
-<style>@font-face{font-family:'VT323';src:url(fonts/VT323-Regular.ttf) format('truetype');font-display:block}@font-face{font-family:'Share Tech Mono';src:url(fonts/ShareTechMono-Regular.ttf) format('truetype');font-display:block}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
 /* VOICE: clinico-aziendale che nasconde l'orrore. IDEA: terminale CRT di un'azienda di pulizie.
    PICTURE: il gioco 3D a tutto schermo. COLOUR: nero, ambra fosforo, rosso sangue, verde uscita.
@@ -360,7 +362,7 @@ window.addEventListener('unhandledrejection',function(e){var el=document.getElem
 setTimeout(function(){if(!window.__ready){var m=document.getElementById('bootMsg');if(m)m.textContent='Il motore grafico non si è caricato. Controlla la connessione e ricarica la pagina.';}},25000);
 </script>
 <script type="importmap">
-{"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/examples/jsm/"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
 <script type="module" src="game.js"></script>
 </body>

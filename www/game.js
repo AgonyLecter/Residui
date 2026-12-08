@@ -34,7 +34,9 @@ const DEF = () => ({ cr:0, up:{}, sector:0, unlocked:[0], shifts:0, deaths:0, em
   stats:{ cleaned:0, earned:0, best:0, full:0, close:0, phone:0, contracts:0 }, set:{ q:-1, bright:1, sens:1, vol:.8, body:true, music:true } });
 let S = DEF();
 try { const raw = localStorage.getItem(KEY); if (raw){ const o = JSON.parse(raw); const d = DEF(); S = Object.assign(d, o); S.set = Object.assign(DEF().set, o.set||{}); S.stats = Object.assign(DEF().stats, o.stats||{}); } } catch(e){}
-function save(){ S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+let WIPING=false;
+function save(){ if (WIPING) return; S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function newGame(){ const keep=Object.assign({}, S.set); WIPING=true; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(DEF(), { set:keep }))); } catch(_){} try { sessionStorage.clear(); } catch(_){} location.reload(); }
 const lv = id => S.up[id]||0;
 
 // ===== valori derivati =====
@@ -1551,7 +1553,7 @@ tC.addEventListener('click', e=>{
   if (a==='tape'){ A.play('tape',{vol:.7,dur:2}); setTimeout(()=>A.play('radio',{vol:.25,dur:5,fade:1}),900); openNote(TAPES[+id][0], TAPES[+id][1], ''); return; }
   if (a==='insp'){ openInspect('item',+id); return; }
   if (a==='intro'){ closeTerm(true); playCine(introShots(), ()=>{ endIntro(true); openTerm('sys'); }); return; }
-  if (a==='reset'){ if (!TT.resetArm){ TT.resetArm=true; } else { try { localStorage.removeItem(KEY); } catch(_){} location.reload(); return; } }
+  if (a==='reset'){ if (!TT.resetArm){ TT.resetArm=true; } else { newGame(); return; } }
   renderTerm();
 });
 tC.addEventListener('input', e=>{ const s=e.target.dataset.s; if (!s) return; const v=+e.target.value; S.set[s]=v; if (s==='bright') renderer.toneMappingExposure=v; if (s==='vol') A.setVol(v); save(); });
@@ -2394,11 +2396,13 @@ function openForm(){
   <div class="fr"><span>Sensibilità</span><input type="range" min="0.3" max="2.5" step="0.05" value="${S.set.sens}" data-s="sens"></div>
   <div class="fr"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${S.set.vol}" data-s="vol"></div>
   <div class="fr"><span>Effetti bodycam</span><label><input type="checkbox" data-t="body" ${S.set.body?'checked':''}> attivi</label><span>Musica</span><label><input type="checkbox" data-t="music" ${S.set.music?'checked':''}> attiva</label></div>
+  <div class="fr"><span>Nuova partita</span><button class="fb" id="formNew" style="background:#7a1a12;color:#f3e9d2;padding:6px 12px;font-size:13px">RICOMINCIA DA ZERO</button></div>
   <div class="fs">Firma del dipendente: <i>#${pad(S.emp)}</i></div><button class="fb" id="formX">FIRMA E RIPONI</button></div>`;
   show(f,true); requestAnimationFrame(()=>f.classList.add('on'));
   f.oninput=e=>{ const t=e.target; if (t.name==='q'){ S.set.q=+t.value; applyQuality(); }
     if (t.dataset.s){ const v=+t.value; S.set[t.dataset.s]=v; if (t.dataset.s==='bright') renderer.toneMappingExposure=v; if (t.dataset.s==='vol') A.setVol(v); }
     if (t.dataset.t){ S.set[t.dataset.t]=t.checked; applyQuality(); } save(); };
+  let arm=false; $('#formNew').onclick=()=>{ A.uiClick(); if (!arm){ arm=true; $('#formNew').textContent='SEI SICURO? TOCCA ANCORA'; return; } newGame(); };
   $('#formX').onclick=()=>{ A.play('paper',{vol:.6}); f.classList.remove('on'); setTimeout(()=>show(f,false),350); };
 }
 function openNote(title, body, stamp){

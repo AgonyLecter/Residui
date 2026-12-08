@@ -103,6 +103,14 @@ const hemi = new THREE.HemisphereLight(0x8a96a8, 0x1c1610, .2); scene.add(hemi);
 const flash = new THREE.SpotLight(0xfff1dc, 16, 16, .45, .6, 1.6);
 flash.position.set(.16,-.1,.06); flash.target.position.set(.02,-.1,-1.5);
 camera.add(flash); camera.add(flash.target);
+// la torcia è a pochi centimetri da braccio e mano: comprimiamo la luce diretta sui modelli in prima persona per non bruciarli
+function vmClampMat(mat){
+  if (!mat || mat.userData.vmc || !(mat.isMeshStandardMaterial||mat.isMeshLambertMaterial||mat.isMeshPhongMaterial)) return; mat.userData.vmc=true;
+  const prev=mat.onBeforeCompile, pk=mat.customProgramCacheKey?mat.customProgramCacheKey.bind(mat):null;
+  mat.onBeforeCompile=(sh,r)=>{ if (prev) prev.call(mat,sh,r); sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n  reflectedLight.directDiffuse = reflectedLight.directDiffuse / (vec3(1.0) + reflectedLight.directDiffuse / 0.55);\n  reflectedLight.directSpecular = reflectedLight.directSpecular / (vec3(1.0) + reflectedLight.directSpecular / 0.18);'); };
+  mat.customProgramCacheKey=()=>(pk?pk():'')+'|vmc'; mat.needsUpdate=true;
+}
+function vmClampTree(root){ root.traverse(o=>{ if (o.isMesh){ if (Array.isArray(o.material)) o.material.forEach(vmClampMat); else vmClampMat(o.material); } }); }
 flash.castShadow = S.set.q > 0;
 flash.shadow.mapSize.set(S.set.q===2?1024:512, S.set.q===2?1024:512);
 flash.shadow.camera.near = .15; flash.shadow.camera.far = 30; flash.shadow.bias = -.0004; flash.shadow.normalBias = .03;
@@ -3139,6 +3147,7 @@ function update(dt){
     for (let d=.35; d<Math.min(nd*cp,4); d+=.3){ const x=P.x+fx*d, z=P.z+fz*d; let hit=false; for (const li of lists){ for (const b of li){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ nd=Math.min(nd,d/Math.max(.2,cp)); break; } }
     G.expo=lerp(G.expo||1, clamp((nd-.15)/2.8,.12,1), Math.min(1,dt*6)); }
   if (DIR.flashOff>0) fl=0;
+  G.vmcT=(G.vmcT||0)-dt; if (G.vmcT<=0){ G.vmcT=.5; vmClampTree(camera); }
   flash.intensity = lv('light')>0 ? (12.5+2.5*(lv('light')-1))*fl*G.expo : (G.state==='dying'||G.state==='jump' ? 1.4 : .5)*(fl<.5?.3:1);
   if (lv('light')===0) flash.color.setRGB(G.state==='dying'?1:1, G.state==='dying'?.18:.62, G.state==='dying'?.1:.3);
   // --- stanzino ---

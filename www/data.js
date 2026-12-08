@@ -33,6 +33,12 @@ export const UPG = [
   { id:'crew',  name:'Squadra diurna', desc:'Subappalto: guadagno passivo, anche quando non giochi', base:200, g:1.55, max:50 },
   { id:'stam',  name:'Allenamento aziendale', desc:'Resistenza nella corsa (spingi la levetta fino in fondo)', base:60, g:1.8, max:10 },
   { id:'map',   name:'Planimetria', desc:'Mappa del settore sullo schermo', base:300, g:6, max:2 },
+  { id:'scraper', name:'Raschietto a lama', desc:'Nuovo attrezzo: incrostazioni e uova (e i resti più duri)', base:900, g:1, max:1, req:2 },
+  { id:'bait',  name:'Esca organica', desc:'Consumabile. Se la bestia ti caccia, tocca ESCA: la segue per qualche secondo', base:1500, g:1, max:3, req:2 },
+  { id:'spray', name:'Neutralizzante a pressione', desc:'Nuovo attrezzo: pozze acide e schizzi sulle pareti', base:9000, g:1, max:1, req:3 },
+  { id:'quiet', name:'Suole felpate', desc:'La bestia ti sente meno quando cammini e pulisci', base:14000, g:2.2, max:3, req:3 },
+  { id:'vac',   name:'Aspiraliquidi industriale', desc:'Nuovo attrezzo: allagamenti e pozze, velocissimo', base:60000, g:1, max:1, req:4 },
+  { id:'cart',  name:'Carrello portasacchi', desc:'Porti più sacchi alla volta e rallenti meno', base:120000, g:2.5, max:2, req:4 },
 ];
 
 // ===== COMMESSE DEL TURNO (bonus) =====
@@ -91,6 +97,9 @@ export const ACH = [
   { id:'eTrue',n:'Riconoscimento', d:'Vedi il finale vero.', c:s=>(s.endings||[]).includes('vero') },
   { id:'eRes', n:'Lettera di dimissioni', d:'Licenziati a modo tuo.', c:s=>(s.endings||[]).includes('dimissioni') },
   { id:'eAll', n:'Fine del contratto', d:'Vedi tutti i finali.', c:s=>(s.endings||[]).length>=3 },
+  { id:'help', n:'Spirito di squadra', d:'Soccorri 3 colleghi feriti.', c:s=>(s.stats.helped||0)>=3 },
+  { id:'task', n:'Tuttofare', d:'Completa 100 compiti speciali.', c:s=>(s.stats.tasks||0)>=100 },
+  { id:'kits', n:'Cassetta completa', d:'Possiedi tutti gli attrezzi.', c:s=>s.up.scraper&&s.up.spray&&s.up.vac },
 ];
 
 // ===== FASCICOLI RISERVATI (si sbloccano con i crediti) =====
@@ -110,6 +119,16 @@ export const MESS_INFO = {
   trail:   { name:'Strisciata', base:6, hp:2.4, r:.9 },
   splat:   { name:'Schizzi sulla parete', base:4, hp:1.5, r:.5 },
   remains: { name:'Residuo organico', base:18, hp:4.2, r:.85 },
+  paper:   { name:'Fogli sparsi', base:3, hp:.9, r:.55, tool:'hand', verb:'RACCOGLI', task:true },
+  chair:   { name:'Sedia rovesciata', base:5, hp:1.3, r:.55, tool:'hand', verb:'RADDRIZZA', task:true },
+  crust:   { name:'Incrostazione', base:11, hp:3.2, r:.6, verb:'RASCHIA', task:true },
+  lamp:    { name:'Lampada guasta', base:12, hp:2.4, r:.6, tool:'hand', verb:'RIPARA', task:true },
+  acid:    { name:'Pozza acida', base:16, hp:2.8, r:.6, verb:'NEUTRALIZZA', task:true },
+  flood:   { name:'Allagamento', base:15, hp:4.5, r:1, verb:'ASPIRA', task:true },
+  egg:     { name:'Sacca di uova', base:24, hp:2.3, r:.5, verb:'SCHIACCIA', task:true },
+  bag:     { name:'Sacco di resti', base:30, hp:.6, r:.5, tool:'hand', verb:'AFFERRA', task:true },
+  locker:  { name:'Armadietto chiuso', base:8, hp:1.4, r:.5, tool:'hand', verb:'APRI', task:true },
+  mate:    { name:'Collega ferito', base:5, hp:3.2, r:.6, tool:'hand', verb:'SOCCORRI', task:true },
 };
 
 export const NOISES = ['ventilazione','ventilazione','assestamento strutturale','impianto idraulico','nessuno','ventilazione notturna'];

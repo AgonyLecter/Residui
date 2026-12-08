@@ -34,6 +34,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#ddd;font
 #btnTool.pulse{animation:cpulse 1s infinite}
 #btnBait{position:absolute;right:calc(140px + var(--sr));bottom:calc(100px + var(--sb));padding:12px 16px;border-radius:8px;border:2px solid #ff5a3a;background:rgba(40,0,0,.65);color:#ff8a6a;font:14px 'Share Tech Mono',monospace;letter-spacing:2px;z-index:6;animation:cpulse 1s infinite}
 #btnBait b{font-weight:normal}
+#btnCam{position:absolute;right:calc(250px + var(--sr));bottom:calc(30px + var(--sb));padding:10px 12px;border-radius:8px;border:2px solid rgba(255,90,58,.6);background:rgba(0,0,0,.55);color:#ff8a6a;font:12px 'Share Tech Mono',monospace;letter-spacing:1px;z-index:6}
+#btnCam b{font-weight:normal}
 </style>
 </head>
 <body>
@@ -97,6 +99,7 @@ body.rot #app{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90d
   <button id="btnClean" class="hide"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 2 9 14"/><path d="M5 14h8l1 3-2 5H6l-2-5z"/><path d="M7 17v5M10 17v5"/></svg><span id="cleanLbl">PULISCI</span></span></button>
   <button id="btnTool" class="hide"><small>ATTREZZO</small><b>MOCIO</b></button>
   <button id="btnBait" class="hide"><b>ESCA</b></button>
+  <button id="btnCam" class="hide"><b>CAM</b></button>
   <div id="hint"></div>
   <div id="con"></div>
   <canvas id="mini" width="132" height="132" class="hide"></canvas>

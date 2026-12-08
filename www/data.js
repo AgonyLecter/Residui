@@ -38,6 +38,7 @@ export const UPG = [
   { id:'spray', name:'Neutralizzante a pressione', desc:'Nuovo attrezzo: pozze acide e schizzi sulle pareti', base:9000, g:1, max:1, req:3 },
   { id:'quiet', name:'Suole felpate', desc:'La bestia ti sente meno quando cammini e pulisci', base:14000, g:2.2, max:3, req:3 },
   { id:'vac',   name:'Aspiraliquidi industriale', desc:'Nuovo attrezzo: allagamenti e pozze, velocissimo', base:60000, g:1, max:1, req:4 },
+  { id:'cams',  name:'Telecamere portatili', desc:'Piazzale durante il turno (tasto CAM): ti avvisano quando la bestia passa davanti', base:25000, g:2.4, max:3, req:3 },
   { id:'cart',  name:'Carrello portasacchi', desc:'Porti più sacchi alla volta e rallenti meno', base:120000, g:2.5, max:2, req:4 },
 ];
 
@@ -93,10 +94,17 @@ export const ACH = [
   { id:'wr5',  n:'Leggere i muri', d:'Trova 5 scritte sui muri.', c:s=>(s.writs||[]).length>=5 },
   { id:'wrA',  n:'Vernice rossa', d:'Trova tutte le scritte sui muri.', c:s=>(s.writs||[]).length>=14 },
   { id:'eg3',  n:'Occhio attento', d:'Fai 3 scoperte nascoste.', c:s=>(s.eggs||[]).length>=3 },
-  { id:'egA',  n:'Niente ti sfugge', d:'Fai tutte le scoperte nascoste.', c:s=>(s.eggs||[]).length>=10 },
+  { id:'egA',  n:'Niente ti sfugge', d:'Fai tutte le scoperte nascoste.', c:s=>(s.eggs||[]).length>=11 },
   { id:'eTrue',n:'Riconoscimento', d:'Vedi il finale vero.', c:s=>(s.endings||[]).includes('vero') },
   { id:'eRes', n:'Lettera di dimissioni', d:'Licenziati a modo tuo.', c:s=>(s.endings||[]).includes('dimissioni') },
   { id:'eAll', n:'Fine del contratto', d:'Vedi tutti i finali.', c:s=>(s.endings||[]).length>=3 },
+  { id:'it30', n:'Collezionista', d:'Trova 30 oggetti.', c:s=>s.items.length>=30 },
+  { id:'it60', n:'Museo dell\'orrore', d:'Trova tutti i 60 oggetti.', c:s=>s.items.length>=60 },
+  { id:'rare', n:'Occhio per l\'oro', d:'Trova 3 oggetti rari.', c:s=>s.items.filter(i=>ITEMS[i].r==='rare').length>=3 },
+  { id:'curs', n:'Te la sei cercata', d:'Trova 3 oggetti maledetti.', c:s=>s.items.filter(i=>ITEMS[i].r==='cursed').length>=3 },
+  { id:'lett', n:'Carta e colla', d:'Ricomponi la lettera di #0031.', c:s=>ITEMS.every((x,i)=>x.r!=='story'||s.items.includes(i)) },
+  { id:'cams', n:'Occhi ovunque', d:'Una telecamera vede la bestia.', c:s=>(s.stats.camSpot||0)>=1 },
+  { id:'clk', n:'Diagnostica', d:'Trova il menu nascosto del marcatempo.', c:s=>(s.eggs||[]).includes('clock') },
   { id:'help', n:'Spirito di squadra', d:'Soccorri 3 colleghi feriti.', c:s=>(s.stats.helped||0)>=3 },
   { id:'task', n:'Tuttofare', d:'Completa 100 compiti speciali.', c:s=>(s.stats.tasks||0)>=100 },
   { id:'kits', n:'Cassetta completa', d:'Possiedi tutti gli attrezzi.', c:s=>s.up.scraper&&s.up.spray&&s.up.vac },
@@ -169,7 +177,7 @@ export const MSG = [
     body:()=>`Pochi raggiungono questo livello.\n\nQui non ci sono uffici. Non ce n'è più bisogno.\n\nPulisca in fretta. Qui sotto ha fame prima.` },
   { id:'promo', when:s=>s.shifts>=25, from:'Risorse Umane', subj:'Avanzamento di carriera',
     body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nlei è stato selezionato per una valutazione di avanzamento di carriera.\n\nLa valutazione si svolgerà durante un colloquio serale nel Settore B, dopo l'orario di lavoro. Non serve portare nulla.\n\nCi pensiamo noi a tutto.` },
-  { id:'x31c', gl:true, end:true, when:s=>s.items.length>=12, from:'██████ (#0031)', subj:'adesso lo sai',
+  { id:'x31c', gl:true, end:true, when:s=>s.items.filter(i=>i<12).length>=12, from:'██████ (#0031)', subj:'adesso lo sai',
     body:()=>`hai trovato tutto quello che ho nascosto.\n\nnon possiamo ucciderlo. nessuno ci è riuscito. ma mangia solo se qualcuno pulisce: nessun candidato entra in un ufficio sporco.\n\nse il custode non torna, la porta non si apre più.\n\noppure si apre lo stesso. non lo so. io non sono tornato a vedere.` },
   { id:'tape1', when:s=>(s.tapes||[]).length>=1, from:'Archivio Meridian', subj:'Supporti magnetici non autorizzati',
     body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nci risulta che lei abbia prelevato un nastro magnetico dagli uffici.\n\nI nastri sono proprietà aziendale. Ascoltarli non rientra nelle sue mansioni.\n\nLi archivi e dimentichi il contenuto.` },
@@ -183,6 +191,18 @@ export const MSG = [
     body:s=>`Gentile Dipendente #${pad(s.emp)},\n\ncon la presente la informiamo che il suo predecessore #${pad(s.emp-1)} ha lasciato effetti personali nell'armadietto.\n\nPuò tenerli. Erano della sua taglia.` },
   { id:'sup', when:s=>(s.tapes||[]).includes(8), from:'Supervisione Notturna', subj:'Precisazione',
     body:()=>`La Supervisione Notturna è presidiata ventiquattro ore su ventiquattro da personale qualificato.\n\nLa Supervisione Notturna è presidiata ventiquattro ore su ventiquattro da personale qualificato.\n\nLa Supervisione Notturna è presidiata ventiquattro ore su ventiquattro da personale` },
+  { id:'lettera', gl:true, when:s=>ITEMS.every((x,i)=>x.r!=='story'||s.items.includes(i)), from:'Archivio Meridian · ricomposizione', subj:'Lettera di #0031 (completa)',
+    body:()=>`Hai rimesso insieme tutti e sei i pezzi. Letta di fila, la lettera dice una cosa sola, ripetuta in fondo a ogni pagina con una grafia sempre più tremante:
+
+NON SCAPPARE QUANDO TI PRENDE.
+
+Sotto, a matita, qualcuno ha aggiunto: "servono anche i nastri. tutti. e i fascicoli. altrimenti non ti riconosce."` },
+  { id:'curse', when:s=>ITEMS.some((x,i)=>x.r==='cursed'&&s.items.includes(i)), from:'Supervisione Notturna', subj:'Oggetti non conformi',
+    body:()=>`Ci risulta che lei abbia prelevato dagli uffici un oggetto classificato come NON CONFORME.
+
+Gli oggetti non conformi attirano il cliente. Il cliente non distingue tra l'oggetto e chi lo trasporta.
+
+La invitiamo a non ripetere l'esperienza. Il compenso extra è già stato accreditato.` },
   { id:'truth', gl:true, when:s=>(s.tapes||[]).length>=16 && s.files.length>=6, from:'#0031 · #0032 · #0033 · #0034 · …', subj:'siamo noi',
     body:s=>`hai ascoltato tutti. hai letto tutto.\n\nla bestia non è un animale. è fatta di quello che resta. di noi. ogni addetto che non è rientrato è diventato una parte di lei.\n\nadesso ti conosce. la prossima volta che la porta si chiude con te fuori, NON SCAPPARE. lasciala avvicinare.\n\nti riconoscerà.\n\n— tutti, #0031–#${pad(s.emp-1)}` },
 ];
@@ -201,6 +221,61 @@ export const ITEMS = [
   { s:4, name:'Registro dei custodi', d:s=>`Un elenco di ${s.emp} numeri di matricola, dal #0001. Sono tutti barrati tranne l'ultimo. L'ultimo è il tuo.` },
   { s:4, name:'Squama', d:()=>'Nera, iridescente, calda. Tenendola in mano senti il battito rallentare. Poi accelerare.' },
   { s:5, name:'Contratto originale', d:()=>'Pergamena, datata 1891. "La Compagnia si impegna a fornire nutrimento vivo in cambio di [illeggibile]. Durata: perpetua." Firmato con qualcosa che non è inchiostro.' },
+
+  // ===== COLLEZIONE: SETTORE A — AMMINISTRAZIONE =====
+  { s:0, k:'obj', o:'pen', name:'Penna stilografica', d:()=>'Inchiostro rosso scuro. Non è inchiostro. Sul cappuccio: "Premio fedeltà · 25 anni".' },
+  { s:0, k:'photo', name:'Foto sulla scrivania', d:()=>'Una famiglia al mare. Il padre ha il volto coperto da un post-it: "SOSTITUITO".' },
+  { s:0, k:'doc', name:'Promemoria interno', d:()=>'"Le pratiche dei candidati serali vanno archiviate SENZA protocollo. Grazie. — La Direzione"' },
+  { s:0, k:'obj', o:'glasses', name:'Occhiali da lettura', d:()=>'Una lente è incrinata a raggiera. Dentro la crepa, qualcosa di secco e scuro.' },
+  { s:0, k:'obj', o:'key', r:'rare', name:'Chiave d\'ottone n.7', d:()=>'Una targhetta: "Archivio −1, porta 7". Il Settore E ha solo sei porte.' },
+  { s:0, k:'doc', r:'story', part:0, name:'Lettera strappata (1/6)', d:s=>`"Caro chiunque tu sia, se leggi vuol dire che hai il mio vecchio carrello. Mi chiamo come te, più o meno. Avevo il numero #00${String(s.emp-16).padStart(2,'0')}…"` },
+  { s:0, k:'obj', o:'tag', name:'Targhetta "Ufficio 12"', d:()=>'Svitata a forza. Sul retro, graffiato con un\'unghia: "12 entrano, 11 escono".' },
+  { s:0, k:'obj', o:'toy', r:'cursed', name:'Pupazzo di stoffa', d:()=>'Un orsetto. Profuma ancora di bambino. Da quando l\'hai raccolto, qualcosa ti segue più da vicino.' },
+  // ===== COLLEZIONE: SETTORE B — RISORSE UMANE =====
+  { s:1, k:'doc', name:'Modulo di valutazione', d:()=>'Candidato: "idoneo". Peso: 78 kg. Gruppo sanguigno: 0+. Note: "Adatto. Cucina bene."' },
+  { s:1, k:'obj', o:'watch', name:'Orologio da polso fermo', d:()=>'Fermo alle 22:07. Il cinturino è stato tagliato, non slacciato.' },
+  { s:1, k:'photo', name:'Foto del colloquio', d:()=>'Una sala colloqui vuota. Sulla sedia del candidato, un\'ombra che non ha nessuno sopra.' },
+  { s:1, k:'obj', o:'lighter', name:'Accendino inciso', d:()=>'"Per Gianni, che non fuma più." Si accende al primo colpo. La fiamma è verde.' },
+  { s:1, k:'doc', r:'story', part:1, name:'Lettera strappata (2/6)', d:()=>'"…al colloquio mi hanno chiesto se avevo famiglia. Ho detto di no. Era la risposta giusta, me ne sono accorto dopo. Chi ha famiglia viene cercato."' },
+  { s:1, k:'card', name:'Biglietto da visita', d:()=>'"Dott.ssa R. Valli · Selezione del Personale". Il numero di telefono è il tuo.' },
+  { s:1, k:'obj', o:'ring', r:'rare', name:'Anello con sigillo', d:()=>'Un sole con sette raggi. Lo stesso simbolo sul contratto del 1891.' },
+  { s:1, k:'obj', o:'tooth', r:'cursed', name:'Denti da latte', d:()=>'In una scatolina da gioielli. Sono dodici. Ne mancano otto. Mentre li tieni in mano, senti masticare nelle pareti.' },
+  // ===== COLLEZIONE: SETTORE C — CONTABILITÀ =====
+  { s:2, k:'doc', name:'Fattura n. 0047', d:s=>`"Fornitura: 1 unità. Descrizione: addetto pulizie, turno notturno. Importo: saldato." La data è domani. Il numero è il tuo: #${String(s.emp).padStart(4,'0')}.` },
+  { s:2, k:'obj', o:'calc', name:'Calcolatrice a nastro', d:()=>'Il rotolo stampa sempre lo stesso totale: 6–9. Anche da spenta.' },
+  { s:2, k:'doc', name:'Bilancio trimestrale', d:()=>'Voce di spesa: "candeggina, 4.000 litri". Voce di spesa: "personale, sostituzione". Voce di entrata: "il Committente è soddisfatto".' },
+  { s:2, k:'photo', name:'Foto aziendale 1974', d:()=>'Trenta impiegati sorridenti. Dietro di loro, nel vano della porta, una forma alta e magra con troppe articolazioni.' },
+  { s:2, k:'doc', r:'story', part:2, name:'Lettera strappata (3/6)', d:()=>'"…ho iniziato a contare i cartellini. Ogni sera ce n\'è uno in più nella rastrelliera dei cessati. Ogni mattina uno nuovo in quella dei dipendenti."' },
+  { s:2, k:'obj', o:'stamp', name:'Timbro "ANNULLATO"', d:()=>'Il tampone è ancora umido. Su un foglio lì vicino hanno timbrato una foto tessera, venti volte.' },
+  { s:2, k:'obj', o:'coin', r:'rare', name:'Moneta d\'oro del 1891', d:()=>'Da un lato un sole a sette raggi. Dall\'altro una bocca aperta.' },
+  { s:2, k:'obj', o:'hand', r:'cursed', name:'Mano di manichino', d:()=>'Plastica. Sotto le unghie finte, unghie vere. È calda. Da quando ce l\'hai, le luci intorno a te tremano.' },
+  // ===== COLLEZIONE: SETTORE D — RICERCA E SVILUPPO =====
+  { s:3, k:'obj', o:'vial', name:'Fiala campione #12', d:()=>'Liquido ambrato con qualcosa che nuota. Quando la guardi, smette di nuotare e ti guarda.' },
+  { s:3, k:'doc', name:'Diario di laboratorio', d:()=>'"Giorno 40. Il soggetto ha imparato il nome del tecnico. Giorno 41. Il tecnico non si è presentato. Giorno 42. Il soggetto pronuncia il nome con la sua voce."' },
+  { s:3, k:'obj', o:'scalpel', name:'Bisturi spezzato', d:()=>'La lama è spezzata a metà. L\'altra metà è dentro qualcosa, da qualche parte.' },
+  { s:3, k:'photo', name:'Radiografia', d:()=>'Una cassa toracica umana. Dentro, raggomitolata, un\'altra cassa toracica, più piccola.' },
+  { s:3, k:'doc', r:'story', part:3, name:'Lettera strappata (4/6)', d:()=>'"…le uova non sono sue. Sono nostre. Quello che depone è quello che resta di noi, e lo depone dove lavoriamo, perché è l\'ultimo posto che ricordiamo."' },
+  { s:3, k:'obj', o:'tag', name:'Cartellino da gabbia', d:()=>'"Esemplare 0. Origine: sconosciuta. Dieta: non specificata. NON NUTRIRE A MANO."' },
+  { s:3, k:'obj', o:'eye', r:'rare', name:'Occhio di vetro', d:()=>'Iride gialla, pupilla orizzontale. Ha sette sfumature diverse. È stato fatto su misura.' },
+  { s:3, k:'obj', o:'vial', r:'cursed', name:'Siero etichettato "RICHIAMO"', d:()=>'Il tappo si è allentato. L\'odore è dolce. Lei lo sente da molto lontano.' },
+  // ===== COLLEZIONE: SETTORE E — ARCHIVIO −1 =====
+  { s:4, k:'doc', name:'Registro delle consegne 1952', d:()=>'Colonne di nomi. Accanto a ogni nome: un orario, sempre tra le 22:00 e le 22:15. Accanto a ogni orario: "consumato".' },
+  { s:4, k:'obj', o:'tape', name:'Bobina senza etichetta', d:()=>'Troppo vecchia per il registratore. Se la avvicini all\'orecchio senti, debolissimo, il rumore di un mocio.' },
+  { s:4, k:'photo', name:'Foto del cantiere 1891', d:()=>'Operai in posa davanti a uno scavo. Al centro dello scavo, qualcosa di pallido e enorme che dorme.' },
+  { s:4, k:'obj', o:'key', name:'Mazzo di chiavi', d:()=>'Trentuno chiavi. Su ciascuna, inciso, un numero di dipendente. Una è la tua. È consumata.' },
+  { s:4, k:'doc', r:'story', part:4, name:'Lettera strappata (5/6)', d:()=>'"…la Compagnia non la tiene prigioniera. È lei che tiene prigioniera la Compagnia. Finché qualcuno pulisce, lei resta. Finché resta, la Compagnia esiste."' },
+  { s:4, k:'obj', o:'lamp', name:'Lanterna a petrolio', d:()=>'Ancora tiepida. Qualcuno è stato quaggiù prima di te, senza torcia, molto tempo fa.' },
+  { s:4, k:'obj', o:'ring', r:'rare', name:'Fede di #0001', d:()=>'Incisione: "per sempre, 1891". Sul metallo, gli stessi segni di denti della fede nuziale del Settore B.' },
+  { s:4, k:'doc', r:'cursed', name:'Atto di vendita dell\'anima', d:()=>'Non c\'è scritto anima. C\'è scritto "turno". C\'è la tua firma. Non ricordi di averla messa. Lei ricorda.' },
+  // ===== COLLEZIONE: SETTORE F — LIVELLO −3 =====
+  { s:5, k:'obj', o:'tooth', name:'Dente da latte gigante', d:()=>'Lungo come un avambraccio. Lo ha perso crescendo. Sta ancora crescendo.' },
+  { s:5, k:'obj', o:'badge', name:'Badge fuso', d:()=>'La plastica si è sciolta con l\'acido. Si leggono solo le ultime due cifre del numero. Sono le tue.' },
+  { s:5, k:'photo', name:'Foto di gruppo del personale', d:s=>`Tutti i dipendenti delle pulizie dal 1891 a oggi, in fila. L'ultimo in fondo a destra ha la tua faccia, e il numero #${String(s.emp+1).padStart(4,'0')}.` },
+  { s:5, k:'obj', o:'heart', name:'Cuore di cera', d:()=>'Un ex voto. Dentro, al posto dello stoppino, un cartellino arrotolato.' },
+  { s:5, k:'doc', r:'story', part:5, name:'Lettera strappata (6/6)', d:()=>'"…quindi non scappare. Quando ti prenderà, guardala. Se ti riconosce, sei uno di noi. Se sei uno di noi, puoi uscire. — #0031, e tutti gli altri"' },
+  { s:5, k:'obj', o:'bell', name:'Campanello da tavola', d:()=>'Uno di quelli da reception. Se lo suoni, da qualche parte sotto i tuoi piedi qualcosa si alza.' },
+  { s:5, k:'obj', o:'eye', r:'rare', name:'Settimo occhio', d:()=>'Grande come un pugno, chiuso. Per un attimo, mentre lo tieni, si apre. Dentro c\'è un ufficio, e tu lo stai pulendo.' },
+  { s:5, k:'obj', o:'heart', r:'cursed', name:'Cuore che batte', d:()=>'Non è di cera. È il tuo ritmo. Ogni volta che acceleri, accelera anche lui. E lei lo sente.' },
 ];
 
 export function pad(n){ return String(n).padStart(4,'0'); }

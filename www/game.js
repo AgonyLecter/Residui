@@ -480,7 +480,7 @@ function buildLevel(si, seed){
   clearLevel();
   const sec=SECT[si], th=sec.th, rng=mulberry32(seed), W=sec.W, H=sec.H, X0=-W*C/2, Z0=-H*C;
   const g = new THREE.Group(); L.group = g; scene.add(g);
-  Object.assign(L, { col:[], walls:[], messes:[], fx:[], gaps:[], corr:[], fb:[], desks:[], rg:null, X0, Z0, W, H, si, cim:null });
+  Object.assign(L, { col:[], walls:[], messes:[], fx:[], gaps:[], corr:[], fb:[], keep:[], desks:[], rg:null, X0, Z0, W, H, si, cim:null });
   const mats = themeMats(si);
   scene.fog.density = th.fog;
   const { rects, walls } = genLayout(W,H,rng);
@@ -524,14 +524,22 @@ function buildLevel(si, seed){
     if (b && (box.x0<b.x0||box.x1>b.x1||box.z0<b.z0||box.z1>b.z1)) return false;
     for (const gp of L.gaps) if (boxDist(gp.x,gp.z,box) < gp.r) return false;
     for (const c of L.col) if (overlap(box,c)) return false;
+    if (!o.keepOK) for (const k of L.keep) if (overlap(box,k)) return false;
     for (const [a,c] of L.corr) if (segBoxDist(a,c,box)<.62) return false;
+    // zona d'uso davanti all'arredo (dove ti siedi, dove apri i cassetti): deve restare libera e nel locale
+    const fr = t==='desk'?[.38,1.5,.95] : (t==='cab'||t==='vend'||t==='copier'||t==='cooler'||t==='shelf'||t==='bench')?[f.d/2,f.d/2+.7,Math.min(f.w,1)] : null;
+    let kb=null;
+    if (fr){ const sx=Math.sin(ry), cz=Math.cos(ry), cx=x+sx*(fr[0]+fr[1])/2, czz=z+cz*(fr[0]+fr[1])/2, hl=(fr[1]-fr[0])/2, hw2=fr[2]/2;
+      kb = Math.abs(sx)>.5 ? {x0:cx-hl,x1:cx+hl,z0:czz-hw2,z1:czz+hw2} : {x0:cx-hw2,x1:cx+hw2,z0:czz-hl,z1:czz+hl};
+      if (b && (kb.x0<b.x0-.05||kb.x1>b.x1+.05||kb.z0<b.z0-.05||kb.z1>b.z1+.05)) return false;
+      for (const c of L.col) if (overlap(kb,c)) return false; }
     _e.set(o.rx||0, ry, o.rz||0); _q.setFromEuler(_e); _p.set(x,o.y||0,z); _m.compose(_p,_q,_s);
     (inst[t]||(inst[t]=[])).push(_m.clone());
-    if (!o.nocol) L.col.push(box);
+    if (!o.nocol) L.col.push(box); if (kb) L.keep.push(kb);
     L.fb.push({ box, t, idx:inst[t].length-1, x, z }); if (t==='desk') L.desks.push({ x, z });
     return true;
   };
-  const chairAt = (x,z,ry,b) => { if (rng()<.12) place('chair',x,z,ry,b,{rz:PI/2,y:.28,rx:rng()*.5}); else place('chair',x+(rng()-.5)*.15,z+(rng()-.5)*.15,ry+(rng()-.5)*.7,b); };
+  const chairAt = (x,z,ry,b) => { if (rng()<.06) return place('chair',x,z,ry,b,{rz:PI/2,y:.28,rx:rng()*.5,keepOK:true}); return place('chair',x+(rng()-.5)*.08,z+(rng()-.5)*.08,ry+(rng()-.5)*.3,b,{keepOK:true}); };
   const wallPlace = (t,b,n) => { const f=FURN[t]; for (let k=0;k<n*4 && n>0;k++){ const side=Math.floor(rng()*4); let x,z,ry;
       if (side===0){ ry=0; z=b.z0+f.d/2+.03; x=lerp(b.x0+f.w/2,b.x1-f.w/2,rng()); } else if (side===1){ ry=PI; z=b.z1-f.d/2-.03; x=lerp(b.x0+f.w/2,b.x1-f.w/2,rng()); }
       else if (side===2){ ry=PI/2; x=b.x0+f.d/2+.03; z=lerp(b.z0+f.w/2,b.z1-f.w/2,rng()); } else { ry=-PI/2; x=b.x1-f.d/2-.03; z=lerp(b.z0+f.w/2,b.z1-f.w/2,rng()); }
@@ -545,11 +553,19 @@ function buildLevel(si, seed){
       place('part',x,z,0,b);
       if (place('desk',x,z-.47,PI,b)) chairAt(x,z-1.22,PI,b);
       if (place('desk',x,z+.47,0,b)) chairAt(x,z+1.22,0,b); } };
-  const office = (b,n) => { for (let k=0;k<n;k++){ for (let t=0;t<8;t++){ const ry=Math.floor(rng()*4)*PI/2, x=lerp(b.x0+1,b.x1-1,rng()), z=lerp(b.z0+1,b.z1-1,rng());
-      if (place('desk',x,z,ry,b)){ chairAt(x+Math.sin(ry)*.72,z+Math.cos(ry)*.72,ry,b); break; } } } wallPlace('cab',b,1+Math.floor(rng()*2)); };
+  // ufficio: scrivanie con lo schienale verso un muro e la sedia verso la stanza; solo se non c'è spazio, isola centrale
+  const office = (b,n) => { const f=FURN.desk;
+    for (let k=0;k<n;k++){ let ok=false;
+      for (let t=0;t<14 && !ok;t++){ const side=Math.floor(rng()*4); let x,z,ry;
+        if (side===0){ ry=0; z=b.z0+f.d/2+.06; x=lerp(b.x0+f.w/2+.1,b.x1-f.w/2-.1,rng()); } else if (side===1){ ry=PI; z=b.z1-f.d/2-.06; x=lerp(b.x0+f.w/2+.1,b.x1-f.w/2-.1,rng()); }
+        else if (side===2){ ry=PI/2; x=b.x0+f.d/2+.06; z=lerp(b.z0+f.w/2+.1,b.z1-f.w/2-.1,rng()); } else { ry=-PI/2; x=b.x1-f.d/2-.06; z=lerp(b.z0+f.w/2+.1,b.z1-f.w/2-.1,rng()); }
+        if (place('desk',x,z,ry,b)){ chairAt(x+Math.sin(ry)*.74,z+Math.cos(ry)*.74,ry+PI*0,b); ok=true; } }
+      for (let t=0;t<8 && !ok;t++){ const ry=Math.floor(rng()*4)*PI/2, x=lerp(b.x0+1.2,b.x1-1.2,rng()), z=lerp(b.z0+1.2,b.z1-1.2,rng());
+        if (place('desk',x,z,ry,b)){ chairAt(x+Math.sin(ry)*.74,z+Math.cos(ry)*.74,ry,b); ok=true; } } }
+    wallPlace('cab',b,1+Math.floor(rng()*2)); };
   const meeting = b => { const cx=(b.x0+b.x1)/2, cz=(b.z0+b.z1)/2, along=(b.x1-b.x0)>=(b.z1-b.z0);
-    if (place('table',cx,cz,along?0:PI/2,b)){ for (let k=-1;k<=1;k++) for (const s of [-1,1]){ if (along) chairAt(cx+k*.9,cz+s*.97,s<0?PI:0,b); else chairAt(cx+s*.97,cz+k*.9,s<0?-PI/2:PI/2,b); } } wallPlace('cab',b,1); };
-  const breakRoom = b => { const cx=(b.x0+b.x1)/2, cz=(b.z0+b.z1)/2; if (place('small',cx,cz,0,b)){ chairAt(cx,cz-.84,PI,b); chairAt(cx,cz+.84,0,b); if (rng()<.5) chairAt(cx+.84,cz,-PI/2,b); } wallPlace('vend',b,1); wallPlace('cooler',b,1); };
+    if (place('table',cx,cz,along?0:PI/2,b)){ L.keep.push({x0:cx-(along?1.9:1.3),x1:cx+(along?1.9:1.3),z0:cz-(along?1.3:1.9),z1:cz+(along?1.3:1.9)}); for (let k=-1;k<=1;k++) for (const s of [-1,1]){ if (along) chairAt(cx+k*.9,cz+s*.97,s<0?PI:0,b); else chairAt(cx+s*.97,cz+k*.9,s<0?-PI/2:PI/2,b); } } wallPlace('cab',b,1); };
+  const breakRoom = b => { const cx=(b.x0+b.x1)/2, cz=(b.z0+b.z1)/2; if (place('small',cx,cz,0,b)){ chairAt(cx,cz-.84,PI,b); chairAt(cx,cz+.84,0,b); if (rng()<.5) chairAt(cx+.84,cz,PI/2,b); } wallPlace('vend',b,1); wallPlace('cooler',b,1); };
   const corner = (t,b) => { const f=FURN[t]; const cs=[[b.x0+f.w/2+.05,b.z0+f.d/2+.05],[b.x1-f.w/2-.05,b.z0+f.d/2+.05],[b.x0+f.w/2+.05,b.z1-f.d/2-.05],[b.x1-f.w/2-.05,b.z1-f.d/2-.05]]; const c=pick(cs,rng); place(t,c[0],c[1],0,b); };
   for (const r of rects){
     const b={ x0:X0+r.i0*C+.14, x1:X0+r.i1*C-.14, z0:Z0+r.j0*C+.14, z1:Z0+r.j1*C-.14 }, a=(r.i1-r.i0)*(r.j1-r.j0), st=th.furn;

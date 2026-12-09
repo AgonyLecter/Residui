@@ -116,6 +116,9 @@ flash.shadow.mapSize.set(S.set.q===2?1024:512, S.set.q===2?1024:512);
 flash.shadow.camera.near = .15; flash.shadow.camera.far = 30; flash.shadow.bias = -.0004; flash.shadow.normalBias = .03;
 const POOL = []; for (let i=0;i<3;i++){ const l = new THREE.PointLight(0xffffff, 0, 9.5, 2); l.position.set(0,-50,0); scene.add(l); POOL.push({ l, fix:null, fade:0 }); }
 const roomLight = new THREE.PointLight(0xfff0d2, 7, 7.5, 2); roomLight.position.set(0,2.45,2.0); scene.add(roomLight);
+// luce principale dello stanzino: il neon proietta ombre vere di scrivania, sedia e armadietti
+const roomSpot = new THREE.SpotLight(0xfff0d2, 0, 9, 1.25, .8, 1.5); roomSpot.position.set(0,2.72,2.0); roomSpot.target.position.set(.2,0,2.3); scene.add(roomSpot); scene.add(roomSpot.target);
+roomSpot.castShadow = S.set.q > 0; roomSpot.shadow.mapSize.set(512,512); roomSpot.shadow.camera.near=.3; roomSpot.shadow.camera.far=6; roomSpot.shadow.bias=-.0006; roomSpot.shadow.normalBias=.04;
 const faceLight = { position:new THREE.Vector3(), intensity:0 };
 const exitLight = { color:new THREE.Color(), intensity:0 };
 
@@ -159,6 +162,12 @@ const FX = {
 };
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+// secondo passaggio: braccio, attrezzi e oggetti in mano disegnati sopra la scena, così non entrano mai nei muri
+const vmCam = new THREE.PerspectiveCamera(); vmCam.layers.set(1); vmCam.matrixAutoUpdate=false; vmCam.matrixWorldAutoUpdate=false;
+const vmPass = new RenderPass(scene, vmCam); vmPass.clear=false; vmPass.clearDepth=true; composer.addPass(vmPass);
+{ const r0=vmPass.render.bind(vmPass); vmPass.render=(...a)=>{ const bg=scene.background; scene.background=null; r0(...a); scene.background=bg; }; }
+function syncVmCam(){ for (const c of camera.children){ if (c===flash || c===flash.target) continue; c.traverse(o=>{ if (o.layers.mask!==2) o.layers.set(1); }); } camera.updateMatrixWorld(); vmCam.matrixWorld.copy(camera.matrixWorld); vmCam.matrixWorldInverse.copy(camera.matrixWorldInverse); vmCam.projectionMatrix.copy(camera.projectionMatrix); vmCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); }
+function vmLayers(){ scene.traverse(o=>{ if (o.isLight) o.layers.enable(1); }); }
 const bloom = new UnrealBloomPass(new THREE.Vector2(256,256), .65, .6, .96);
 { const bs=bloom.setSize.bind(bloom); bloom.setSize=(w,h)=>bs(Math.max(64,Math.round(w*.5)),Math.max(64,Math.round(h*.5))); }
 composer.addPass(bloom);
@@ -189,7 +198,7 @@ function applyQuality(){
   FXU.uBody.value = S.set.body ? 1 : 0;
   const sh = q > 0;
   if (renderer.shadowMap.enabled !== sh){ renderer.shadowMap.enabled = sh; scene.traverse(o=>{ if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true); } }); }
-  flash.castShadow = sh;
+  flash.castShadow = sh; roomSpot.castShadow = sh;
   const ms = q===2?1024:512;
   if (flash.shadow.mapSize.x !== ms){ flash.shadow.mapSize.set(ms,ms); if (flash.shadow.map){ flash.shadow.map.dispose(); flash.shadow.map = null; } }
   resize();
@@ -362,7 +371,7 @@ function buildRoom(){
   const sign = textCanvas(256,128,(c,w,h)=>{ c.fillStyle='#e8c31a'; c.fillRect(0,0,w,h); c.fillStyle='#111'; for(let i=-4;i<12;i++){ c.save(); c.translate(i*28,0); c.transform(1,0,-.6,1,0,0); c.fillRect(0,0,12,16); c.fillRect(0,h-16,12,16); c.restore(); } c.font='bold 22px sans-serif'; c.textAlign='center'; c.fillText('PORTA DI SICUREZZA',w/2,52); c.font='15px sans-serif'; c.fillText('NON APRIRE DOPO L\'ORARIO',w/2,78); c.fillText('NON RISPONDERE',w/2,98); });
   const sm = new THREE.Mesh(new THREE.PlaneGeometry(.56,.28), new THREE.MeshStandardMaterial({ map:sign.t, roughness:.6 })); sm.position.set(0,.45,.052); R.door.add(sm);
   const frameM = new THREE.MeshStandardMaterial({ color:0x2a2c2e, roughness:.5, metalness:.5 });
-  [[-.66,1.12,.075,.08,2.25,.34],[.66,1.12,.075,.08,2.25,.34],[0,2.24,.075,1.4,.08,.34]].forEach(([x,y,z,w,h,d])=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),frameM); m.position.set(x,y,z); m.castShadow=true; g.add(m); });
+  [[-.657,1.115,.075,.094,2.23,.36],[.657,1.115,.075,.094,2.23,.36],[0,2.237,.075,1.408,.094,.36]].forEach(([x,y,z,w,h,d])=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),frameM); m.position.set(x,y,z); m.castShadow=true; g.add(m); });
   R.lampMat = new THREE.MeshBasicMaterial({ color:new THREE.Color(.2,3,.6) });
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(.14,.07,.05), R.lampMat); lamp.position.set(0,2.4,.26); g.add(lamp);
   const lamp2 = lamp.clone(); lamp2.position.set(.5,2.4,-.11); g.add(lamp2);
@@ -438,9 +447,33 @@ function buildReach(){
   for (const b of L.col){ const i0=Math.max(0,Math.ceil((b.x0-r-L.X0)/s-.5)), i1=Math.min(nx-1,Math.floor((b.x1+r-L.X0)/s-.5)), j0=Math.max(0,Math.ceil((b.z0-r-L.Z0)/s-.5)), j1=Math.min(nz-1,Math.floor((b.z1+r-L.Z0)/s-.5)); for (let i=i0;i<=i1;i++) for (let j=j0;j<=j1;j++) blk[i*nz+j]=1; }
   const st=Math.floor((0-L.X0)/s)*nz+Math.floor((-1-L.Z0)/s), q=[st]; seen[st]=1;
   while (q.length){ const c=q.pop(), i=Math.floor(c/nz), j=c%nz; if (i>0&&!seen[c-nz]&&!blk[c-nz]){ seen[c-nz]=1; q.push(c-nz); } if (i<nx-1&&!seen[c+nz]&&!blk[c+nz]){ seen[c+nz]=1; q.push(c+nz); } if (j>0&&!seen[c-1]&&!blk[c-1]){ seen[c-1]=1; q.push(c-1); } if (j<nz-1&&!seen[c+1]&&!blk[c+1]){ seen[c+1]=1; q.push(c+1); } }
-  L.rg={ s, nx, nz, seen };
+  L.rg={ s, nx, nz, seen, blk };
 }
 function reachable(x,z){ const g=L.rg; if (!g) return true; const i=Math.floor((x-L.X0)/g.s), j=Math.floor((z-L.Z0)/g.s); return i>=0&&j>=0&&i<g.nx&&j<g.nz&&g.seen[i*g.nz+j]===1; }
+// toglie gli arredi che chiudono stanze o pezzi di stanza: ogni zona calpestabile deve essere raggiungibile dall'uscita
+const UNBLOCK_ORDER=['chair','sign','plant','bag','crate','ext','small','cooler','cab','copier','vend','desk','part','table','shelf','bench','cage'];
+function unblockLevel(inst){
+  for (let it=0; it<40; it++){
+    buildReach(); const g=L.rg, U=[];
+    const mark=new Uint8Array(g.nx*g.nz);
+    for (let i=0;i<g.nx;i++) for (let j=0;j<g.nz;j++){ const c0=i*g.nz+j; if (g.blk[c0]||g.seen[c0]||mark[c0]) continue;
+      const comp=[], q=[c0]; mark[c0]=1;
+      while (q.length){ const c=q.pop(), ci=Math.floor(c/g.nz), cj=c%g.nz; const x=L.X0+(ci+.5)*g.s, z=L.Z0+(cj+.5)*g.s; if (inMap(x,z)) comp.push([x,z]);
+        for (const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){ const ni=ci+di, nj=cj+dj; if (ni<0||nj<0||ni>=g.nx||nj>=g.nz) continue; const n=ni*g.nz+nj; if (!mark[n] && !g.blk[n] && !g.seen[n]){ mark[n]=1; q.push(n); } } }
+      if (comp.length>=14) U.push(...comp); }
+    if (!U.length) break;
+    let best=null, bs=-1;
+    for (const f of L.fb){ if (f.dead) continue; const b=f.box, pr=UNBLOCK_ORDER.indexOf(f.t); let n=0;
+      for (const [x,z] of U) if (boxDist(x,z,b)<.9) n++;
+      if (!n) continue; const sc=n*0+ (UNBLOCK_ORDER.length-(pr<0?UNBLOCK_ORDER.length-1:pr))*1000 + n; if (sc>bs){ bs=sc; best=f; } }
+    if (!best) break;
+    best.dead=true; if (inst[best.t]) inst[best.t][best.idx]=null; const ci=L.col.indexOf(best.box); if (ci>=0) L.col.splice(ci,1);
+    if (best.t==='desk'){ const di=L.desks.findIndex(d=>d.x===best.x&&d.z===best.z); if (di>=0) L.desks.splice(di,1); }
+  }
+  L.fb=L.fb.filter(f=>!f.dead);
+  // scrivanie col telefono: solo se ci si arriva davvero vicino
+  L.desks=L.desks.filter(d=>{ for (let a=0;a<12;a++){ for (const r of [.75,1.0,1.3]){ const x=d.x+Math.cos(a/12*6.283)*r, z=d.z+Math.sin(a/12*6.283)*r; if (reachable(x,z) && circleFree(x,z,.28)) return true; } } return false; });
+}
 const overlap = (a,b) => a.x0<b.x1 && a.x1>b.x0 && a.z0<b.z1 && a.z1>b.z0;
 
 function buildLevel(si, seed){
@@ -495,7 +528,7 @@ function buildLevel(si, seed){
     _e.set(o.rx||0, ry, o.rz||0); _q.setFromEuler(_e); _p.set(x,o.y||0,z); _m.compose(_p,_q,_s);
     (inst[t]||(inst[t]=[])).push(_m.clone());
     if (!o.nocol) L.col.push(box);
-    L.fb.push({ box, t }); if (t==='desk') L.desks.push({ x, z });
+    L.fb.push({ box, t, idx:inst[t].length-1, x, z }); if (t==='desk') L.desks.push({ x, z });
     return true;
   };
   const chairAt = (x,z,ry,b) => { if (rng()<.12) place('chair',x,z,ry,b,{rz:PI/2,y:.28,rx:rng()*.5}); else place('chair',x+(rng()-.5)*.15,z+(rng()-.5)*.15,ry+(rng()-.5)*.7,b); };
@@ -530,7 +563,8 @@ function buildLevel(si, seed){
     if (rng()<.5) wallPlace('bag',b,1+Math.floor(rng()*2)); if (rng()<.35) wallPlace('ext',b,1); if (rng()<.3) wallPlace('crate',b,1);
     if (rng()<.22) place('sign',lerp(b.x0+.6,b.x1-.6,rng()),lerp(b.z0+.6,b.z1-.6,rng()),rng()*6.28,b);
   }
-  for (const t in inst){ const arr=inst[t]; for (const [geo,mat] of (KITS[t]||[[fgeo(t),furnMat]])){ const im=new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=im.receiveShadow=true; im.frustumCulled=false; g.add(im); } }
+  unblockLevel(inst);
+  for (const t in inst){ const arr=inst[t].filter(Boolean); if (!arr.length) continue; for (const [geo,mat] of (KITS[t]||[[fgeo(t),furnMat]])){ const im=new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=im.receiveShadow=true; im.frustumCulled=false; g.add(im); } }
   buildReach();
   // --- ombre di contatto ---
   { const st=[], bl=[];
@@ -548,6 +582,7 @@ function buildLevel(si, seed){
   L.fim.instanceMatrix.needsUpdate = true; g.add(L.fim);
   L.cim = new THREE.InstancedMesh(CONE_GEO, coneMat, L.fx.length); L.cim.frustumCulled=false; L.cim.renderOrder=6;
   L.fx.forEach((f,i)=>{ _m.makeTranslation(f.x,WH-.06,f.z); L.cim.setMatrixAt(i,_m); L.cim.setColorAt(i,new THREE.Color(0,0,0)); });
+  L.rects=rects; { const t0=performance.now(); lmBake(rects); L.bakeMs=performance.now()-t0; }
   L.cim.instanceMatrix.needsUpdate=true; coneMat.uniforms.uCol.value.copy(L.lc); L.cim.visible=S.set.q>0; g.add(L.cim);
   // --- decorazioni statiche (carta, macchie vecchie, graffi) ---
   const DEC = {};
@@ -1179,7 +1214,7 @@ function updFixtures(dt){
         for (let k=0;k<16;k++) emit(f.x+rnd(-.4,.4),WH-.06,f.z+rnd(-.2,.2),rnd(-1.4,1.4),rnd(-.6,.9),rnd(-1.4,1.4),rnd(.5,1.2),4,1.8,.5);
         A.zapAt(f.x,f.z);
       }
-      f.cur=c; L.fim.setColorAt(i, _c.copy(L.lc).multiplyScalar(c>.5?2.6:c*2+.02)); ch=true; } }
+      f.cur=c; lmSet(i,c); L.fim.setColorAt(i, _c.copy(L.lc).multiplyScalar(c>.5?2.6:c*2+.02)); ch=true; } }
   if (ch) L.fim.instanceColor.needsUpdate=true;
   if (L.cim && L.coneIdx && L.cim.visible){ L.coneIdx.forEach((f,k)=>L.cim.setColorAt(k,_c.setScalar(f.cur>.5?1:Math.max(0,f.cur)*.4))); if (L.cim.instanceColor) L.cim.instanceColor.needsUpdate=true; }
 }
@@ -1188,16 +1223,86 @@ function updPool(dt){
   poolT-=dt;
   if (poolT<=0 && L.group){ poolT=.25;
     if (L.cim){ const cl=L.fx.filter(f=>f.st>0 && Math.abs(f.x-P.x)<16 && Math.abs(f.z-P.z)<16).sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2)).slice(0,12); const m4=new THREE.Matrix4(); cl.forEach((f,k)=>{ m4.makeTranslation(f.x,WH-.06,f.z); L.cim.setMatrixAt(k,m4); }); L.cim.count=cl.length; L.coneIdx=cl; L.cim.instanceMatrix.needsUpdate=true; }
-    desired = L.fx.filter(f=>f.st>0 && Math.abs(f.x-P.x)<14 && Math.abs(f.z-P.z)<14).sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2)).slice(0,3); }
+    desired = L.fx.filter(f=>f.st>0 && Math.abs(f.x-P.x)<14 && Math.abs(f.z-P.z)<14 && los(P.x,P.z,f.x,f.z)).sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2)).slice(0,3); }
   const alarm = G.state==='shift' && G.time<12 ? .5+.5*Math.sin(G.t*8) : 0;
   for (const e of POOL){
     const want = e.fix && desired.includes(e.fix) && L.group && L.group.visible;
     e.fade = clamp(e.fade+(want?1:-1)*dt*3,0,1);
     if (e.fade<=0){ e.fix=null; const free=desired.find(f=>!POOL.some(o=>o.fix===f)); if (free && L.group && L.group.visible){ e.fix=free; e.l.position.set(free.x,WH-.35,free.z); } }
-    e.l.intensity = e.fix ? e.fade*Math.max(0,e.fix.cur)*7 : 0;
+    e.l.intensity = e.fix ? e.fade*Math.max(0,e.fix.cur)*2.4 : 0;
     if (L.lc) e.l.color.copy(L.lc).lerp(_c.setRGB(1,.08,.05), alarm*.8);
   }
 }
+
+// ================= LUCI 2.0: lightmap dinamica con occlusione =================
+// Ogni lampada a soffitto contribuisce a una mappa di luce 2D calcolata una volta per livello, con i muri che fanno ombra
+// (raggio su griglia) e il rimbalzo diffuso dentro ogni stanza. A runtime la mappa si ricompone pesando ogni lampada per
+// il suo stato (accesa, sfarfallio, guasta, blackout) e viene campionata nello shader da muri, pavimento, soffitto,
+// arredi, residui e creatura. Niente luce che passa attraverso i muri, niente lampade che si accendono a scatti.
+const LM = { s:.2, tex:null, data:null, acc:null, rb:null, room:null, fx:[], dirty:false, upT:0, uni:{ uLm:{value:null}, uLmR:{value:new THREE.Vector4(0,0,1,1)}, uLmC:{value:new THREE.Color(0,0,0)}, uLmOn:{value:0} } };
+const LM_ENC=6;
+function lmBake(rects){
+  const s=LM.s, W=L.W*C, Hh=L.H*C, nx=Math.ceil(W/s), nz=Math.ceil(Hh/s), N=nx*nz, X0=L.X0, Z0=L.Z0;
+  // muri su griglia
+  const occ=new Uint8Array(N);
+  for (const b of L.walls){ const i0=Math.max(0,Math.floor((b.x0-X0)/s)), i1=Math.min(nx-1,Math.floor((b.x1-X0)/s)), j0=Math.max(0,Math.floor((b.z0-Z0)/s)), j1=Math.min(nz-1,Math.floor((b.z1-Z0)/s)); for (let i=i0;i<=i1;i++) for (let j=j0;j<=j1;j++) occ[i*nz+j]=1; }
+  // stanza di ogni texel
+  const room=new Int16Array(N).fill(-1);
+  rects.forEach((r,ri)=>{ const i0=Math.floor((r.i0*C)/s), i1=Math.ceil((r.i1*C)/s), j0=Math.floor((r.j0*C)/s), j1=Math.ceil((r.j1*C)/s); for (let i=Math.max(0,i0);i<Math.min(nx,i1);i++) for (let j=Math.max(0,j0);j<Math.min(nz,j1);j++) if (!occ[i*nz+j]) room[i*nz+j]=ri; });
+  const nR=rects.length, Rl=10.5, rc=Math.ceil(Rl/s), dy0=WH-.08, dy1=WH-.08-1.4;
+  const seeLight=(i,j,fi,fj)=>{ // DDA su griglia, esclusi gli estremi
+    let x=i+.5, z=j+.5; const dx=fi+.5-x, dz=fj+.5-z, n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))*1.5); if (n<2) return true;
+    for (let k=1;k<n;k++){ const t=k/n, ci=Math.floor(x+dx*t), cj=Math.floor(z+dz*t); if (occ[ci*nz+cj]) return false; } return true; };
+  LM.fx=L.fx.map(f=>{
+    const fi=Math.floor((f.x-X0)/s), fj=Math.floor((f.z-Z0)/s), idx=[], val=[], rs=new Float32Array(nR), rn=new Float32Array(nR);
+    for (let i=Math.max(0,fi-rc);i<=Math.min(nx-1,fi+rc);i++) for (let j=Math.max(0,fj-rc);j<=Math.min(nz-1,fj+rc);j++){
+      const t=i*nz+j; if (occ[t]) continue; const px=X0+(i+.5)*s, pz=Z0+(j+.5)*s, d2=(px-f.x)**2+(pz-f.z)**2; if (d2>Rl*Rl) continue;
+      if (!seeLight(i,j,fi,fj)) continue;
+      const D0=d2+dy0*dy0, D1=d2+dy1*dy1, fall=Math.max(0,1-d2/(Rl*Rl));
+      const r=dy0*dy0/(D0*D0)*fall, gch=(Math.sqrt(d2)*dy1/(D1*D1)*.75+dy1*dy1/(D1*D1)*.2)*fall*fall, b=Math.exp(-d2/2.2)*.35*fall;
+      idx.push(t); val.push(r,gch,b); if (room[t]>=0){ rs[room[t]]+=r; rn[room[t]]++; } }
+    for (let k=0;k<nR;k++) rs[k]=rn[k]?rs[k]/rn[k]*.22:0; // rimbalzo medio nella stanza
+    return { idx:Int32Array.from(idx), val:Float32Array.from(val), rb:rs, cur:0 };
+  });
+  LM.nx=nx; LM.nz=nz; LM.room=room; LM.nR=nR; LM.acc=new Float32Array(N*3); LM.rb=new Float32Array(nR);
+  LM.data=new Uint8Array(N*4);
+  if (LM.tex) LM.tex.dispose();
+  LM.tex=new THREE.DataTexture(LM.data, nz, nx, THREE.RGBAFormat); // u=z, v=x
+  LM.tex.magFilter=THREE.LinearFilter; LM.tex.minFilter=THREE.LinearFilter; LM.tex.wrapS=LM.tex.wrapT=THREE.ClampToEdgeWrapping; LM.tex.generateMipmaps=false; LM.tex.needsUpdate=true;
+  LM.uni.uLm.value=LM.tex; LM.uni.uLmR.value.set(X0,Z0,1/(nx*s),1/(nz*s)); LM.uni.uLmC.value.copy(L.lc); LM.uni.uLmOn.value=1;
+  L.fx.forEach((f,k)=>lmSet(k, f.cur>0?f.cur:0)); lmEncode();
+}
+function lmSet(k,c){ const e=LM.fx[k]; if (!e) return; c=Math.max(0,c); const d=c-e.cur; if (Math.abs(d)<1e-4) return; e.cur=c;
+  const a=LM.acc, v=e.val, ix=e.idx; for (let n=0;n<ix.length;n++){ const t=ix[n]*3; a[t]+=v[n*3]*d; a[t+1]+=v[n*3+1]*d; a[t+2]+=v[n*3+2]*d; }
+  for (let r=0;r<LM.nR;r++) LM.rb[r]+=e.rb[r]*d; LM.dirty=true; }
+function lmEncode(){
+  const a=LM.acc, o=LM.data, rm=LM.room, rb=LM.rb, N=LM.nx*LM.nz, K=7.5/LM_ENC;
+  for (let t=0;t<N;t++){ const b=rm[t]>=0?rb[rm[t]]:0, i=t*4;
+    o[i]=Math.min(255,Math.sqrt(Math.max(0,(a[t*3]+b)*K))*255); o[i+1]=Math.min(255,Math.sqrt(Math.max(0,(a[t*3+1]+b*.9)*K))*255); o[i+2]=Math.min(255,Math.sqrt(Math.max(0,(a[t*3+2]+b*.7)*K))*255); o[i+3]=255; }
+  LM.tex.needsUpdate=true; LM.dirty=false;
+}
+function lmUpd(dt){ LM.upT-=dt; if (LM.dirty && LM.upT<=0 && LM.tex){ LM.upT=.04; lmEncode(); }
+  const want=(L.group&&L.group.visible&&!G.blackout)?1:0; LM.uni.uLmOn.value+=(want-LM.uni.uLmOn.value)*Math.min(1,dt*6);
+  if (L.lc){ const al=G.state==='shift'&&G.time<12?.5+.5*Math.sin(G.t*8):0; LM.uni.uLmC.value.copy(L.lc).lerp(_c.setRGB(1,.08,.05),al*.8); } }
+function lmMat(mat){
+  if (!mat || mat.userData.lm || !(mat.isMeshStandardMaterial||mat.isMeshLambertMaterial||mat.isMeshPhongMaterial) || mat.userData.vmc) return; mat.userData.lm=true;
+  const prev=mat.onBeforeCompile, pk=mat.customProgramCacheKey?mat.customProgramCacheKey.bind(mat):null;
+  mat.onBeforeCompile=(sh,r)=>{ if (prev) prev.call(mat,sh,r); Object.assign(sh.uniforms, LM.uni);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLmW; varying vec3 vLmN;').replace('#include <project_vertex>',`#include <project_vertex>
+  { vec4 lw=vec4(transformed,1.0); vec3 ln=objectNormal;
+  #ifdef USE_INSTANCING
+    lw=instanceMatrix*lw; ln=mat3(instanceMatrix)*ln;
+  #endif
+    lw=modelMatrix*lw; vLmW=lw.xyz; vLmN=normalize(mat3(modelMatrix)*ln); }`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLmW; varying vec3 vLmN; uniform sampler2D uLm; uniform vec4 uLmR; uniform vec3 uLmC; uniform float uLmOn;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  { vec3 nn=normalize(vLmN); vec2 wp=vLmW.xz+nn.xz*0.34; vec2 q=vec2((wp.y-uLmR.y)*uLmR.w,(wp.x-uLmR.x)*uLmR.z);
+    if (uLmOn>0.001 && q.x>0.0 && q.y>0.0 && q.x<1.0 && q.y<1.0){ vec3 lt=texture2D(uLm,q).rgb; lt=lt*lt*${LM_ENC.toFixed(1)};
+      float up=nn.y, hf=clamp(vLmW.y/3.0,0.0,1.0);
+      float irr = up>0.55 ? mix(lt.r*1.9, lt.g*.8+lt.r*.3, clamp(vLmW.y/1.6,0.0,1.0)) : (up<-0.55 ? lt.b+lt.r*.18 : mix(lt.g*(0.7+0.65*hf), lt.r, max(up,0.0)));
+      reflectedLight.indirectDiffuse += uLmC*irr*material.diffuseColor*uLmOn*0.3; } }`); };
+  mat.customProgramCacheKey=()=>(pk?pk():'')+'|lm'; mat.needsUpdate=true;
+}
+function lmTree(root){ root.traverse(o=>{ if (o.isMesh && o.layers.mask===1){ if (Array.isArray(o.material)) o.material.forEach(lmMat); else lmMat(o.material); } }); }
 
 // ================= RESIDUI: BERSAGLIO E PULIZIA =================
 function findTarget(){
@@ -2084,7 +2189,7 @@ function updHunt(dt){
       if (H.st==='spot'){ const fy=Math.atan2(dx,dz); let d2=((fy-H.yaw+PI)%(PI*2)+PI*2)%(PI*2)-PI; H.yaw+=d2*Math.min(1,dt*12); }
       H.spd=lerp(H.spd,spd,Math.min(1,dt*(spd>H.spd?3:8)));
       const tl=Math.hypot(tx-b.x,tz-b.z), step=Math.min(H.spd*dt, tl+.01), mvx=Math.sin(H.yaw), mvz=Math.cos(H.yaw);
-      const turnK=clamp(1-Math.abs(da)/1.6,.25,1); b.x+=mvx*step*turnK; b.z+=mvz*step*turnK;
+      const turnK=clamp(1-Math.abs(da)/1.6,.25,1); b.x+=mvx*step*turnK; b.z+=mvz*step*turnK; if (L.col){ const [cx,cz]=collideList(b.x,b.z,.38,L.col); b.x=cx; b.z=cz; }
       BEAST.g.rotation.y=H.yaw;
       animBeast(dt, H.st==='spot'?'spot':H.st==='charge'?'charge':'crawl');
       // suoni: artigli sul pavimento, schiocchi, respiro, tracker
@@ -2554,7 +2659,7 @@ function dirUpd(dt){
     if (da>2.1){ b.done=true; phantom(); } else if (b.t<=0){ b.done=true; A.play('laugh',{vol:.35,lp:1200}); } }
   updPatrol(dt); updTape(dt); updWritings(); updFig(dt);
   if (DIR.patrol || G.phantom>0 || (TUT.on && TUT.step<4)) return;
-  if (DIR.patrolAt>0 && !DIR.patrolDone && G.time<DIR.T0*(1-DIR.patrolAt) && G.time>22){ DIR.patrolDone=true; startPatrol(); return; }
+  if (DIR.patrolAt>0 && !DIR.patrolDone && G.time<DIR.T0*(1-DIR.patrolAt) && G.time>75){ DIR.patrolDone=true; startPatrol(); return; }
   DIR.cd-=dt; DIR.peakCd-=dt; if (DIR.cd>0) return;
   DIR.cd=rnd(6,12)/(1+lv*.5);
   if (DIR.ten>.72 && DIR.peakCd<=0 && n>=1 && G.time>12){ DIR.peakCd=rnd(38,65)/(1+lv*.35); DIR.ten=.2; DIR.relief=9; peakEvent(); return; }
@@ -2564,11 +2669,12 @@ function dirUpd(dt){
 function flowFrom(tx,tz){ const sx=P.x, sz=P.z; P.x=tx; P.z=tz; flowField(); P.x=sx; P.z=sz; }
 function randReach(){ for (let k=0;k<40;k++){ const p=freePoint(Math.random,.4); if (p && reachable(p[0],p[1])) return p; } return null; }
 function startPatrol(){
+  if (G.state!=='shift' || G.time<75 || DIR.patrol) return;
   const [x,z]=huntSpawn(); const wp=randReach(); if (!wp) return;
-  DIR.patrol={ t:0, dur:rnd(22,32), st:'emerge', x, z, wp, sus:0, lost:0, spot:0, ff:0, ping:0, step:0, click:rnd(1,3), home:[x,z] };
+  DIR.patrol={ t:0, dur:Math.min(rnd(22,32),(G.time-55)*2), st:'emerge', x, z, wp, sus:0, lost:0, spot:0, ff:0, ping:0, step:0, click:rnd(1,3), home:[x,z] };
   A.hatchAt(x,z); A.play('sub',{vol:.9}); G.shake=Math.max(G.shake,.05); vib([200,80,200]);
   (L.fx||[]).forEach(f=>{ if (f.st===1){ f.st=2; f.tm=Math.random()*.4; f.restore=true; } }); setTimeout(()=>{ if (L.fx) L.fx.forEach(f=>{ if (f.restore){ f.st=1; f.restore=false; } }); },2500);
-  toast('⚠ ANOMALIA DI CONTENIMENTO · RESTA FERMO · NON PULIRE','red',4500); setTimeout(()=>sup('Si è aperta. Non correre e non fare rumore. Se ti vede, rompi la linea di vista.',5500),900);
+  toast('⚠ ANOMALIA DI CONTENIMENTO · RESTA FERMO · NON PULIRE<br><span style="font-size:12px">Il tempo del turno rallenta finché è fuori</span>','red',4500); setTimeout(()=>sup('Si è aperta. Non correre e non fare rumore. Se ti vede, rompi la linea di vista.',5500),900);
 }
 function endPatrol(ok){
   const P2=DIR.patrol; if (!P2) return; DIR.patrol=null; BEAST.g.visible=false; G.beast=false;
@@ -2591,10 +2697,11 @@ function updPatrol(dt){
   else { spd=Q.st==='return'?2.6:1.9; const target=Q.st==='return'?Q.home:Q.wp;
     if (Math.hypot(target[0]-b.x,target[1]-b.z)<.8){ if (Q.st==='return'){ endPatrol(true); return; } Q.wp=randReach()||Q.wp; flowFrom(Q.wp[0],Q.wp[1]); spd=0; }
     else [tx,tz]=downhill(b.x,b.z,3);
-    if (Q.t>Q.dur && Q.st==='wander'){ Q.st='return'; flowFrom(Q.home[0],Q.home[1]); } }
+    if ((Q.t>Q.dur || G.time<38) && Q.st==='wander'){ Q.st='return'; flowFrom(Q.home[0],Q.home[1]); if (G.time<38) toast('Sta tornando nella teca. Preparati a rientrare.','',2600); }
+    if (Q.st==='return' && G.time<26){ endPatrol(true); return; } }
   const ty=Math.atan2(tx-b.x,tz-b.z); let da=((ty-HUNT.yaw+PI)%(PI*2)+PI*2)%(PI*2)-PI; HUNT.yaw+=da*Math.min(1,dt*6);
   if (Q.st==='spot'){ const fy=Math.atan2(dx,dz); let d2=((fy-HUNT.yaw+PI)%(PI*2)+PI*2)%(PI*2)-PI; HUNT.yaw+=d2*Math.min(1,dt*12); }
-  const tl=Math.hypot(tx-b.x,tz-b.z), step=Math.min(spd*dt,tl+.01), tk=clamp(1-Math.abs(da)/1.6,.25,1); b.x+=Math.sin(HUNT.yaw)*step*tk; b.z+=Math.cos(HUNT.yaw)*step*tk; BEAST.g.rotation.y=HUNT.yaw;
+  const tl=Math.hypot(tx-b.x,tz-b.z), step=Math.min(spd*dt,tl+.01), tk=clamp(1-Math.abs(da)/1.6,.25,1); b.x+=Math.sin(HUNT.yaw)*step*tk; b.z+=Math.cos(HUNT.yaw)*step*tk; { const [cx,cz]=collideList(b.x,b.z,.38,L.col); b.x=cx; b.z=cz; } BEAST.g.rotation.y=HUNT.yaw;
   animBeast(dt, Q.st==='spot'?'spot':Q.st==='charge'?'charge':'crawl');
   Q.step-=dt*spd; if (Q.step<=0){ Q.step=Q.st==='charge'?.55:.45; A.clawAt(b.x+rnd(-.4,.4),b.z+rnd(-.4,.4),Q.st==='charge'?.5:.32); }
   Q.click-=dt; if (Q.click<=0 && Q.st!=='charge'){ Q.click=rnd(2.5,5); A.clickAt(b.x,b.z,.6); }
@@ -3098,7 +3205,7 @@ function update(dt){
   if (L.group) L.group.visible = !(R.doorOpen<.01 && inRoom());
   // --- stati ---
   if (G.state==='shift' && play){
-    if (!TUT.hold) G.time-=dt;
+    if (!TUT.hold) G.time-=dt*(DIR.patrol && DIR.patrol.st!=='charge' ? .5 : 1);
     if (P.z<-.6) G.left=true;
     if (G.left && P.z>.5) beginClosing();
     else if (G.time<=0){ G.time=0; if (P.z>.2) beginClosing(); else beginDying(); }
@@ -3147,13 +3254,18 @@ function update(dt){
     for (let d=.35; d<Math.min(nd*cp,4); d+=.3){ const x=P.x+fx*d, z=P.z+fz*d; let hit=false; for (const li of lists){ for (const b of li){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ nd=Math.min(nd,d/Math.max(.2,cp)); break; } }
     G.expo=lerp(G.expo||1, clamp((nd-.15)/2.8,.12,1), Math.min(1,dt*6)); }
   if (DIR.flashOff>0) fl=0;
-  G.vmcT=(G.vmcT||0)-dt; if (G.vmcT<=0){ G.vmcT=.5; vmClampTree(camera); }
-  flash.intensity = lv('light')>0 ? (12.5+2.5*(lv('light')-1))*fl*G.expo : (G.state==='dying'||G.state==='jump' ? 1.4 : .5)*(fl<.5?.3:1);
+  G.vmcT=(G.vmcT||0)-dt; if (G.vmcT<=0){ G.vmcT=.5; vmClampTree(camera); vmLayers(); if (L.group) lmTree(L.group); lmTree(BEAST.g); }
+  lmUpd(dt);
+  { // la torcia contro un muro vicino non deve bruciare l'immagine: si attenua con la distanza dall'ostacolo davanti
+    const fx=-Math.sin(P.yaw)*Math.cos(P.pitch), fz=-Math.cos(P.yaw)*Math.cos(P.pitch), fy=Math.sin(P.pitch); let d=2.2;
+    if (fy<-.75) d=Math.min(d,1.6/(-fy)); else for (let t=.15;t<2.2;t+=.1){ const x=P.x+fx*t, z=P.z+fz*t; let hit=false; for (const lst of [L.group&&L.group.visible?L.col:null, R.col]){ if (!lst) continue; for (const b of lst){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ d=t; break; } }
+    G.flashNear=lerp(G.flashNear||1, clamp(d/1.8,.3,1), Math.min(1,dt*10)); }
+  flash.intensity = (lv('light')>0 ? (12.5+2.5*(lv('light')-1))*fl*G.expo*G.flashNear : (G.state==='dying'||G.state==='jump' ? 1.4 : .5)*(fl<.5?.3:1));
   if (lv('light')===0) flash.color.setRGB(G.state==='dying'?1:1, G.state==='dying'?.18:.62, G.state==='dying'?.1:.3);
   // --- stanzino ---
   R.flick=Math.max(0,R.flick-dt);
   const rf = R.flick>0 ? (Math.random()<.5?.08:1) : (Math.random()<.004?.3:1);
-  roomLight.intensity = 7*rf*(G.state==='dying'||G.state==='jump'?0:G.state==='cine'&&G.cineDark?.3:1);
+  { const k=rf*(G.state==='dying'||G.state==='jump'?0:G.state==='cine'&&G.cineDark?.3:1); roomLight.intensity = 2.6*k; roomSpot.intensity = 16*k; if (G.state==='shift' && P.z<-8) roomSpot.intensity=0; }
   R.tubeMat.color.setRGB(2.4*rf,2.3*rf,2.1*rf);
   exitLight.color.setRGB(G.blackout?1:.19, G.blackout?.05:1, G.blackout?.03:.47);
   exitLight.intensity = L.group && L.group.visible ? 2.2 : 0;
@@ -3218,12 +3330,12 @@ function frame(now){
   if (now-last < 15.2) return; // massimo ~60 fps anche su schermi a 120 Hz
   const dt=Math.min(.05,(now-last)/1000); last=now;
   if (G.state==='boot') return;
-  if (G.paused){ renderer.shadowMap.needsUpdate=true; composer.render(dt); return; }
+  if (G.paused){ renderer.shadowMap.needsUpdate=true; syncVmCam(); composer.render(dt); return; }
   update(dt);
   if (G.state==='dead'||G.state==='ending') return;
   if (G.cutBlack){ renderer.setRenderTarget(null); renderer.setClearColor(0x000000,1); renderer.clear(); if (G.snapReq){ G.snapReq=false; takeSnap(); } return; }
   G.fN=(G.fN||0)+1; renderer.shadowMap.needsUpdate = S.set.q===2 || (G.fN&1)===0;
-  composer.render(dt);
+  syncVmCam(); composer.render(dt);
   if (G.snapReq){ G.snapReq=false; takeSnap(); }
 }
 
@@ -3245,7 +3357,7 @@ function boot(){
     themeMats(S.sector);
     applyQuality();
     camera.position.set(P.x,1.62,P.z); camera.rotation.set(P.pitch,P.yaw,0);
-    composer.render(.016);
+    syncVmCam(); composer.render(.016);
     window.__ready=true; startTitle();
     $('#boot').classList.add('ready'); msg.textContent='Tocca per entrare in servizio · consigliate le cuffie';
   }, 60);

@@ -63,7 +63,7 @@ function upEff(u,l){
     case 'time': return `${shiftTime(l)} s`;
     case 'shoe': return `${(2.4+.17*l).toFixed(2)} m/s`;
     case 'light': return `${14+3*l} m`;
-    case 'radar': return ['Assente','12 m','22 m','35 m','Intero settore'][l];
+    case 'radar': return ['Assente','12 m','22 m','35 m','Intero piano'][l];
     case 'foam': return l?`raggio ${(.8+.25*l).toFixed(2)} m`:'Assente';
     case 'prod': return `+${Math.round(prodB(l)*100)}%`;
     case 'crew': return `${fmt(idleRate(l))} ₡/min`;
@@ -382,9 +382,8 @@ function buildRoom(){
     if (col){ const f=FURN[t], r90=Math.abs(Math.sin(ry))>.5, hw=(r90?f.d:f.w)/2, hd=(r90?f.w:f.d)/2; R.col.push({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd}); } return m; };
   const desk = add('rdesk',2.08,2.6,-PI/2);
   add('chair',1.3,2.5,-PI/2+.25);
-  add('locker',-2.2,3.4,PI/2);
+  add('locker',-2.2,3.66,PI/2);
   if (KITS.sign) add('sign',.95,1.0,-.6); if (KITS.bag) add('bag',-2.05,4.4,.5);
-  add('cab',-2.2,2.35,PI/2);
   R.crt = textCanvas(256,192,()=>{});
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(.38,.24), new THREE.MeshBasicMaterial({ map:R.crt.t, color:new THREE.Color(1.5,1.5,1.5) }));
   scr.position.set(0,.97,.101); desk.add(scr); R.scr=scr; g.updateMatrixWorld(true);
@@ -404,6 +403,7 @@ function buildRoom(){
   R.badge.rotation.set(-PI/2,0,.4); R.badge.position.set(1.86,.767,2.32); R.badge.visible=false; g.add(R.badge);
   R.tubeMat = new THREE.MeshBasicMaterial({ color:new THREE.Color(2.4,2.3,2.1) });
   const tube = new THREE.Mesh(new THREE.BoxGeometry(1.1,.05,.14), R.tubeMat); tube.position.set(0,2.77,2.0); g.add(tube);
+  buildRoomLife(g);
 }
 function drawCRT(){
   const c = R.crt.c.getContext('2d'), w=256, h=192;
@@ -1183,7 +1183,8 @@ function updHUD(){
   else if (st==='closing'||st==='after'){ setT(H.timer,'CHIUSO'); H.timer.classList.remove('warn'); }
   setT(H.sec, sh ? SECT[S.sector].name : '');
   const nearPhone = sh && G.phone && Math.hypot(G.phone.x-P.x,G.phone.z-P.z)<1.8;
-  show(H.clean, sh); show(H.use, (st==='room' && nearDesk()) || nearPhone); setT(H.use, nearPhone?'RISPONDI':'TERMINALE');
+  const rt = st==='room' ? roomTarget() : null; G.roomT=rt;
+  show(H.clean, sh); show(H.use, !!rt || nearPhone); setT(H.use, nearPhone?'RISPONDI':rt?rt.label:'');
   // corsa
   show(H.stamW, sh); if (sh){ const k=G.stam/stamMax(); H.stam.style.width=(k*100).toFixed(1)+'%'; H.stam.classList.toggle('low',k<.25); }
   // overlay bodycam
@@ -1191,7 +1192,7 @@ function updHUD(){
   if (camOn){ const secs = sh||st==='dying' ? 22*3600+(G.tmax-G.time)*60 : st==='after'||st==='closing' ? 22*3600+(G.tmax-G.time)*60+G.afterT*60 : 21*3600+57*60+(G.t%180); const hh=Math.floor(secs/3600)%24, mm=Math.floor(secs/60)%60, ss=Math.floor(secs)%60;
     setT(H.camTxt, `CAM-${pad(S.emp)} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`); }
   // commesse
-  let conTxt = sh && G.con ? G.con.map(c=>`<div class="${c.done?'ok':c.fail?'ko':''}">${c.done?'☑':c.fail?'✕':'☐'} ${c.txt}${c.n&&!c.done&&!c.fail&&['org','wall','fast'].includes(c.id)?` (${c.cnt}/${c.n})`:''}</div>`).join('') : '';
+  let conTxt = (sh && (S.dirt||0)>.3 ? `<div style="color:${S.dirt>.7?'#ff7a5a':'#d8c08a'}">▣ Mocio sporco ${Math.round(S.dirt*100)}% · lavandino nello sgabuzzino</div>` : '') + (sh && G.con ? G.con.map(c=>`<div class="${c.done?'ok':c.fail?'ko':''}">${c.done?'☑':c.fail?'✕':'☐'} ${c.txt}${c.n&&!c.done&&!c.fail&&['org','wall','fast'].includes(c.id)?` (${c.cnt}/${c.n})`:''}</div>`).join('') : '');
   const urgTxt = sh && G.urgent ? `<div class="ko" style="color:#ffd76a">⚠ URGENTE ${Math.ceil(G.urgent.t)} s · paga ×3</div>` : sh && G.carry && G.carry.length ? `<div style="color:#9fd">▣ Sacchi in mano ${G.carry.length}/${carryMax()} · al tritarifiuti</div>` : '';
   conTxt += urgTxt;
   if (H.con._t!==conTxt){ H.con._t=conTxt; H.con.innerHTML=conTxt; }
@@ -1355,12 +1356,13 @@ function completeMess(m){
   G.pend+=v; if (!m.opt) G.cleaned++; S.stats.cleaned++;
   popup('+₡'+fmt(v)); A.ding(); vib([14]);
   if (!m.wall && !m.dry) wetAt(m.x,m.z,(m.r||.8)*2.2);
-  if (m.key){ G.key=true; A.play('handle',{vol:.6,rate:1.8}); toast('<b>CHIAVE TROVATA</b><br>Apre un armadietto del personale in questo settore.','item',3600); }
+  if (m.key){ G.key=true; A.play('handle',{vol:.6,rate:1.8}); toast('<b>CHIAVE TROVATA</b><br>Apre un armadietto del personale in questo piano.','item',3600); }
   if (m.type==='lamp' && m.fx){ m.fx.st=1; m.fx.cur=-1; A.play('flicker',{vol:.5}); m.tube.visible=false; }
   if (m.type==='locker') lockerReward(m);
   if (m.type==='mate') mateDone(m);
   if (m.type==='chair') A.play('handle',{vol:.4,rate:.7});
   S.stats.tasks=(S.stats.tasks||0)+(m.custom?1:0);
+  if (!m.custom || !isHand(m)){ const d0=S.dirt||0; S.dirt=Math.min(1,d0+(m.type==='remains'?.075:.04)); if (d0<.5&&S.dirt>=.5) setTimeout(()=>toast('Il mocio è sporco: pulisce peggio. Sciacqualo al lavandino dello sgabuzzino.','red',3400),800); if (d0<.85&&S.dirt>=.85) setTimeout(()=>toast('Il mocio è inzuppato di sangue. Spande più di quanto raccoglie.','red',3400),800); }
   conTrack('clean', m);
   if (m.type==='remains' && !S.firstRemains){ S.firstRemains=true; }
   if (m.item!==undefined){ foundItem(m.item); if (m.glint){ m.glint.visible=false; } }
@@ -1498,6 +1500,9 @@ function startShift(){
   goFS(); A.uiClick(); closeTerm(true); fade(true); G.state='prep';
   setTimeout(()=>{
     buildLevel(S.sector, levelSeed()); setTool(); if (baitMesh) baitMesh.visible=false;
+    G.coffee=!!(S.buff&&S.buff.coffee); G.restBuff=!!(S.buff&&S.buff.rest); S.buff={}; if (RL.coffeeCup) RL.coffeeCup.visible=false; save();
+    if (G.coffee||G.restBuff) setTimeout(()=>toast(`${G.coffee?'☕ Caffè: fiato e passo più svelti. ':''}${G.restBuff?'Riposato: pulisci più in fretta.':''}`,'grn',3200),2500);
+    if ((S.dirt||0)>.5) setTimeout(()=>toast('Il mocio è ancora sporco dal turno scorso. Lavalo al lavandino dello sgabuzzino.','red',3600),4200);
     Object.assign(G, { time:shiftTime(), pend:0, cleaned:0, total:L.messes.filter(m=>!m.opt).length, left:false, carry:[], cams:[], cursed:false, key:false, urgent:null, urgDone:false, bait:null, lockMsg:false, acidMsg:false, fullMsg:false, inFlood:false, sirened:false, beepSec:-1, doorLock:false, blackout:false, foundItem:false, paid:false, glimpseCd:rnd(16,30), ambCd:rnd(4,9), danger:0 });
     G.tmax=G.time; BEAST.g.visible=false; G.glimpse=0;
     clearPools(); endPhone();
@@ -1558,7 +1563,7 @@ function setPause(on){ if (on && !['shift','dying'].includes(G.state)) return; G
 $('#btnResume').onclick=()=>{ A.uiClick(); setPause(false); goFS(); };
 $('#btnPause').onclick=()=>setPause(true);
 $('#btnFs').onclick=()=>goFS();
-H.use.onclick=()=>{ A.uiClick(); if (G.state==='shift' && G.phone && Math.hypot(G.phone.x-P.x,G.phone.z-P.z)<1.8) answerPhone(); else if (G.state==='room') openTerm(); };
+H.use.onclick=()=>{ A.uiClick(); if (G.state==='shift' && G.phone && Math.hypot(G.phone.x-P.x,G.phone.z-P.z)<1.8) answerPhone(); else if (G.state==='room') roomUse(G.roomT||roomTarget()); };
 document.addEventListener('visibilitychange', ()=>{ if (document.hidden){ save(); if (['shift','dying'].includes(G.state)) setPause(true); A.auSuspend(true); } else A.auSuspend(false); });
 
 window.__back = () => {
@@ -1579,7 +1584,7 @@ function checkMsgs(silent){
 // ================= TERMINALE =================
 const TT = { tab:'turno', open:null, resetArm:false };
 const termEl=$('#term'), tC=$('#tC'), tTabs=$('#tTabs');
-const TABS=[['turno','TURNO'],['posta','POSTA'],['forn','FORNITURE'],['sett','SETTORI'],['arch','ARCHIVIO'],['val','VALUTAZIONI'],['sys','SISTEMA']];
+const TABS=[['turno','TURNO'],['posta','POSTA'],['forn','FORNITURE'],['sett','PIANI'],['arch','ARCHIVIO'],['val','VALUTAZIONI'],['sys','SISTEMA']];
 function openTerm(tab){
   checkMsgs(true);
   G.state='terminal'; G.termSeen=true; IN.clean=false; IN.mx=IN.my=0; IN.joyId=IN.lookId=null; show(joyEl,false);
@@ -1629,11 +1634,12 @@ function tabForn(){
 }
 function tabSett(){
   const mx=maxSec();
-  return '<h2>SETTORI</h2>'+SECT.map((s,i)=>{
+  return '<h2>PIANI DEL PALAZZO MERIDIAN</h2>'+SECT.map((s,i)=>{
     if (i>mx+1) return `<div class="row"><div class="rn dim">█████████ <small>Accesso negato</small></div></div>`;
     const un=S.unlocked.includes(i), cur=S.sector===i;
     const btn= cur?`<button class="tbtn" disabled>IN USO</button>` : un?`<button class="tbtn" data-a="sel" data-id="${i}">SELEZIONA</button>` : `<button class="tbtn" data-a="unl" data-id="${i}" ${S.cr<s.cost?'disabled':''}>₡ ${fmt(s.cost)}</button>`;
-    return `<div class="row"><div class="rn">${s.name}<small>${s.desc} · compenso ×${s.mult} · ${s.W*s.H} locali</small></div>${btn}</div>`; }).join('');
+    return `<div class="row"><div class="rn">${s.name}<small>${s.desc} · compenso ×${s.mult} · ${s.W*s.H} locali</small></div>${btn}</div>`; }).reverse().join('')
+    .replace(/^/, `<div class="row"><div class="rn" style="color:#e8c33a">Piano 6 — Ufficio del Presidente<small>${S.unlocked.includes(5)?'Su convocazione. La data della pulizia annuale verrà comunicata.':'Accesso solo su convocazione.'}</small></div><button class="tbtn" disabled>☀</button></div>`);
 }
 function tabArch(){
   const nf=S.files.length;
@@ -1644,7 +1650,7 @@ function tabArch(){
   const tp=S.tapes||[]; const tapes=`<h2 style="margin-top:18px">NASTRI RECUPERATI</h2><p class="dim">${tp.length}/${TAPES.length} nastri. Si trovano lontano dall'uscita: si sentono prima di vederli.</p>`+TAPES.map((t,i)=>tp.includes(i)?`<div class="msg" data-a="tape" data-id="${i}"><div class="mh"><span>${t[0]}</span><span class="dim" style="flex:none">ASCOLTA ▸</span></div></div>`:`<div class="msg dim"><div class="mh"><span>??? — nastro non recuperato</span></div></div>`).join('');
   const tagOf=it=>it.r==='rare'?' <span style="color:#ffd76a">RARO</span>':it.r==='cursed'?' <span style="color:#ff5a3a">MALEDETTO</span>':it.r==='story'?' <span style="color:#9fd">FRAMMENTO</span>':'';
   const cols=SECT.map((sec,si)=>{ const ids=ITEMS.map((_,i)=>i).filter(i=>(ITEMS[i].s===si)), got=ids.filter(i=>S.items.includes(i)).length;
-    if (si>maxSec()) return `<div class="row"><div class="rn dim">Collezione ██████ <small>${ids.length} oggetti · settore non accessibile</small></div></div>`;
+    if (si>maxSec()) return `<div class="row"><div class="rn dim">Collezione ██████ <small>${ids.length} oggetti · piano non accessibile</small></div></div>`;
     return `<h3 style="margin:14px 0 4px;font-size:14px;letter-spacing:2px">${sec.name.split(' — ')[1]||sec.name} · ${got}/${ids.length}${got===ids.length?' ✓':''}</h3>`+ids.map(i=>S.items.includes(i)?`<div class="msg" data-a="insp" data-id="${i}"><div class="mh"><span>${ITEMS[i].name}${tagOf(ITEMS[i])}</span><span class="dim" style="flex:none">ESAMINA ▸</span></div></div>`:`<div class="row"><div class="rn dim">${ITEMS[i].r==='story'?'Frammento mancante':'██████████'}</div></div>`).join(''); }).join('');
   return files+tapes+`<h2 style="margin-top:18px">ARCHIVIO OGGETTI RINVENUTI</h2><p class="dim">${S.items.length}/${ITEMS.length} oggetti. Si trovano tra i residui organici e negli armadietti. Oro: raro. Rosso: maledetto, vale molto ma la attira.</p>`+cols;
 }
@@ -1660,7 +1666,7 @@ function tabSys(){
   <div class="row"><div class="rn">Schermo intero orizzontale</div><button class="tbtn" data-a="fs">ATTIVA</button></div>
   <div class="row"><div class="rn">Filmato iniziale</div><button class="tbtn" data-a="intro">RIVEDI</button></div>
   ${S.ended?'<div class="row"><div class="rn">Finale e titoli di coda</div><button class="tbtn" data-a="end">RIVEDI</button></div>':''}
-  <div class="row"><div class="rn">Cancella i progressi<small>Azzera crediti, forniture, settori e archivio</small></div><button class="tbtn red" data-a="reset">${TT.resetArm?'CONFERMA':'CANCELLA'}</button></div>
+  <div class="row"><div class="rn">Cancella i progressi<small>Azzera crediti, forniture, piani e archivio</small></div><button class="tbtn red" data-a="reset">${TT.resetArm?'CONFERMA':'CANCELLA'}</button></div>
   <p class="dim" style="margin-top:16px">Turni: ${S.shifts} · Residui rimossi: ${fmt(S.stats.cleaned)} · Guadagno totale: ₡${fmt(S.stats.earned)} · Miglior turno: ₡${fmt(S.stats.best)}</p>
   <p class="dim">RESIDUI — Creato da AgonyApp</p><p class="dim" style="font-size:.8em">Mani: WebXR Generic Hand (W3C Software License). Scansione testa "Infinite" di Lee Perry-Smith, CC BY 3.0 (ir-ltd.net). Three.js (MIT).</p>`;
 }
@@ -2242,7 +2248,7 @@ const DEATH_NOTES=['Il materiale verrà trattato dal turno successivo.','Nessun 
 function showDeath(){
   G.state='dead'; fade(false);
   const old=S.emp, d=$('#dead'), note=DEATH_NOTES[(S.deaths+S.shifts)%DEATH_NOTES.length], camT=(H.camTxt&&H.camTxt.textContent)||'CAM-'+pad(old);
-  const rows=[['DIPENDENTE','#'+pad(old)],['SETTORE',SECT[S.sector].name],['TURNO N.',String(S.shifts+1)],['USCITA','NON REGISTRATA'],['COMPENSO MATURATO','₡ '+fmt(G.pend)+' · TRATTENUTO'],['EFFETTI PERSONALI','nessuno recuperato'],['CAUSA','permanenza oltre l\'orario di servizio']];
+  const rows=[['DIPENDENTE','#'+pad(old)],['PIANO',SECT[S.sector].name],['TURNO N.',String(S.shifts+1)],['USCITA','NON REGISTRATA'],['COMPENSO MATURATO','₡ '+fmt(G.pend)+' · TRATTENUTO'],['EFFETTI PERSONALI','nessuno recuperato'],['CAUSA','permanenza oltre l\'orario di servizio']];
   d.className='ov rip';
   d.innerHTML=`<canvas id="dcv" width="640" height="360"></canvas><div id="drep" class="paper"><div class="ph"><b>MERIDIAN</b><i>SERVIZI INTEGRATI</i><span>MOD. R-7 · CESSAZIONE DEL RAPPORTO</span></div>
 <div class="prows">${rows.map(([k,v])=>`<div class="pr"><span>${k}</span><em data-v="${v}"></em></div>`).join('')}</div>
@@ -2482,7 +2488,7 @@ function entDown(e){
   if (act==='settings'){ A.play('paper',{vol:.7}); openForm(); return; }
   if (act==='rules'){ A.play('paper',{vol:.7}); openNote('REGOLAMENTO DEL TURNO','1. Timbrare il cartellino all\'ingresso.\n2. Rimuovere ogni residuo dagli uffici assegnati.\n3. Rientrare nel locale di servizio prima dello zero e chiudere la porta di sicurezza.\n4. Non aprire la porta di sicurezza per nessun motivo dopo la chiusura.\n5. Non fare domande sui residui.\n\nLa direzione declina ogni responsabilità per il personale rimasto negli uffici.','OBBLIGATORIO'); return; }
   if (act==='missing' && cnt0('missing')>=5){ ENT.eggN.missing=0; A.play('whisper1',{vol:.6}); openNote('SCOMPARSO','Dipendente #'+pad(S.emp)+' · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta: domani.\n\nChiunque abbia informazioni non le comunichi.'); egg('poster'); return; }
-  if (act==='missing'){ A.play('paper',{vol:.7}); openNote('SCOMPARSO','Dipendente #0031 · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta all\'interno degli uffici del Settore A.\n\nMeridian Servizi Integrati comunica che il contratto è stato regolarmente risolto. Si prega di non affiggere altri avvisi in bacheca.',''); return; }
+  if (act==='missing'){ A.play('paper',{vol:.7}); openNote('SCOMPARSO','Dipendente #0031 · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta all\'interno degli uffici del Piano Terra.\n\nMeridian Servizi Integrati comunica che il contratto è stato regolarmente risolto. Si prega di non affiggere altri avvisi in bacheca.',''); return; }
   if (act==='credits'){ A.play('paper',{vol:.7}); openNote('RESIDUI','Creato da AgonyApp.\n\nMani: WebXR Generic Hand (W3C). Scansione testa "Infinite" di Lee Perry-Smith (CC BY 3.0). Arredi, materiali e suoni: Poly Haven, Freesound e OpenGameArt (CC0). Motore: Three.js.',''); return; }
   if (act==='door'){ A.play('bang1',{vol:.35,rate:1.4,dur:.3}); ENT.knock=(ENT.knockT>G.titleT-1.5)?ENT.knock+1:1; ENT.knockT=G.titleT;
     if (ENT.knock===4 && S.shifts>=2){ ENT.knock=0; setTimeout(()=>{ A.play('bang1',{vol:.5,rate:.8,dur:.3}); setTimeout(()=>A.play('bang1',{vol:.55,rate:.75,dur:.3}),380); setTimeout(()=>A.play('bang1',{vol:.6,rate:.7,dur:.3}),760); setTimeout(()=>A.play('bang1',{vol:.65,rate:.7,dur:.3}),1140); vib([40,340,40,340,40,340,40]); egg('knock'); },1400); }
@@ -2566,7 +2572,7 @@ const TAPES=[
   ['NASTRO 1 · #0031','Registrazione personale. Terza notte. Le macchie non sono vernice, lo so. Ma pagano ogni mattina, in contanti, e non fanno domande. Neanche io.'],
   ['NASTRO 2 · #0033','Il supervisore non è mai venuto di persona. Solo la voce. Oggi gli ho chiesto chi pulisce la mattina. Ha riattaccato.'],
   ['NASTRO 3 · #0036','Ho contato le persone che fanno entrare. Le sento attraverso la porta: sei, a volte sette. Parlano tra loro. Pensano di essere a un colloquio.'],
-  ['NASTRO 4 · #0038','C\'è una botola nel Settore A, sotto il pavimento del corridoio. Calda. Respira. Ho messo l\'orecchio contro il metallo e qualcosa ha risposto.'],
+  ['NASTRO 4 · #0038','C\'è una botola nel piano terra, sotto il pavimento del corridoio. Calda. Respira. Ho messo l\'orecchio contro il metallo e qualcosa ha risposto.'],
   ['NASTRO 5 · #0040','Se stai sentendo questo nastro, sei il prossimo. Non guardarla negli occhi quando la torcia la illumina. Si ricorda di te.'],
   ['NASTRO 6 · #0042','I cartellini dei morti restano nella rastrelliera. Li timbrano lo stesso. Ogni sera. Chi li timbra?'],
   ['NASTRO 7 · #0044','Ho trovato il mio nome in un fascicolo dell\'archivio. Data di assunzione: domani.'],
@@ -2791,10 +2797,10 @@ function bestTool(m){ if (isHand(m)) return null; let b='mop', bv=0; for (const 
 function powerFor(m){
   if (!m) return 0;
   if (isHand(m)){ if (m.type==='locker' && !G.key) return 0; return 1+.03*lv('stam'); }
-  return cleanPow()*(TOOLEFF[curTool()][m.type]??1);
+  return cleanPow()*(TOOLEFF[curTool()][m.type]??1)*(1-.45*(S.dirt||0))*(G.restBuff?1.1:1);
 }
 function cycleTool(){
-  const o=ownedTools(); if (o.length<2){ toast('Altri attrezzi in FORNITURE, dal Settore C in poi.','',2600); return; }
+  const o=ownedTools(); if (o.length<2){ toast('Altri attrezzi in FORNITURE, dal Piano 2 in poi.','',2600); return; }
   S.tool=o[(o.indexOf(curTool())+1)%o.length]; save(); setTool(); A.clunk(.2); A.play('handle',{vol:.4,rate:1.3}); vib([12]);
   G.swapT=.35; updToolBtn();
 }
@@ -2943,7 +2949,7 @@ function updCarry(dt){
     for (const m of G.carry){ m.carried=false; completeMess(m); } A.play('crunch1',{vol:.7}); A.play('door_motor',{vol:.3,rate:1.6,dur:1.2}); G.shake=Math.max(G.shake,.03); vib([60,40,60]);
     toast(`Sacc${G.carry.length>1?'hi':'o'} nel tritarifiuti.`,'grn',2000); G.carry=[]; updCarryVM(); } }
 }
-function spdMod(){ let k=1; if (G.carry&&G.carry.length) k*=lv('cart')?.85:.68; if (G.inFlood) k*=.72; return k; }
+function spdMod(){ let k=G.coffee&&G.state==='shift'?1.08:1; if (G.carry&&G.carry.length) k*=lv('cart')?.85:.68; if (G.inFlood) k*=.72; return k; }
 // ---------- armadietto e collega ----------
 function lockerReward(m){
   const n=night(), r=Math.random();
@@ -3087,6 +3093,117 @@ function updCams(dt){
 }
 function updCamBtn(){ const e=$('#btnCam'); if (!e) return; const n=(G.cams||[]).length, on=G.state==='shift' && lv('cams')>n; show(e,on); if (on) e.querySelector('b').textContent=`CAM ${n}/${lv('cams')}`; }
 
+// ================= LO SGABUZZINO: vita tra un turno e l'altro =================
+const RL = { items:[], coffeeCup:null, radioMesh:null, board:null, boardTex:null, steam:0 };
+const DREAMS=[
+  ['Sogni l\'ascensore. Sette pulsanti. Premi l\'ultimo, quello col sole.','Le porte si aprono su un ufficio enorme e vuoto. Una scrivania. Una poltrona girata verso la finestra.','La poltrona scricchiola. Qualcuno ti sta aspettando da molto prima che tu nascessi.'],
+  ['Sogni di pulire un pavimento che non finisce mai.','Ogni volta che strizzi il mocio, nel secchio c\'è qualcosa di più grande.','L\'ultima volta, nel secchio, c\'è la tua faccia.'],
+  ['Sogni la Segreteria. Una donna con la cuffia ti sorride e scrive il tuo numero su un registro.','Il registro è pieno. Pagine e pagine dello stesso numero, con grafie diverse.','"Il Presidente la riceverà", dice. "Tutti, prima o poi, li riceve."'],
+  ['Sogni lei. Non ha fame, stanotte. Sta seduta in fondo a un corridoio e ti guarda pulire.','Quando hai finito, si alza e se ne va verso l\'alto, piano dopo piano.','Ti accorgi che stai andando anche tu nella stessa direzione.'],
+  ['Sogni il rinnovo del contratto. Una penna d\'oro. Una firma che non è la tua.','"Si firma col nome di chi c\'era prima", dice una voce dietro una porta chiusa.','"Così nessuno se ne va davvero."'],
+];
+function buildRoomLife(g){
+  const add=(geo,mat,x,y,z,ry=0,par=g)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.y=ry; m.castShadow=m.receiveShadow=true; par.add(m); return m; };
+  const S1=(c,r=.6,m=0)=>new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:m });
+  // branda lungo il muro di sinistra
+  const cot=new THREE.Group(); cot.position.set(-2.08,0,2.35); g.add(cot);
+  add(new THREE.BoxGeometry(.78,.06,1.9), S1(0x2f3a2e,.95), 0,.38,0,0,cot);
+  add(new THREE.BoxGeometry(.7,.08,1.82), S1(0x56604f,1), 0,.45,0,0,cot);
+  const pil=add(new THREE.BoxGeometry(.5,.1,.3), S1(0xd8d2c0,1), 0,.53,-.72,0,cot); pil.rotation.x=.1;
+  const bl=add(new THREE.BoxGeometry(.72,.05,.9), S1(0x6b3a2e,1), 0,.5,.35,0,cot); bl.rotation.z=.02;
+  [[-.35,-.9],[.35,-.9],[-.35,.9],[.35,.9]].forEach(([x,z])=>add(new THREE.CylinderGeometry(.015,.015,.38,6), S1(0x888c90,.4,.8), x,.19,z,0,cot));
+  R.col.push({ x0:-2.5, x1:-1.68, z0:1.4, z1:3.3 });
+  // macchinetta del caffè sul mobiletto, muro di fondo
+  const cm=new THREE.Group(); cm.position.set(-1.35,0,3.72); g.add(cm);
+  add(new THREE.BoxGeometry(.6,.8,.5), S1(0x4a4f55,.5,.3), 0,.4,0,0,cm);
+  add(new THREE.BoxGeometry(.42,.62,.36), S1(0x1b1d20,.35,.5), 0,1.11,0,0,cm);
+  add(new THREE.BoxGeometry(.38,.14,.02), new THREE.MeshBasicMaterial({ map:textCanvas(256,96,(c,w,h)=>{ c.fillStyle='#0e0a04'; c.fillRect(0,0,w,h); c.fillStyle='#ffb340'; c.font='bold 30px monospace'; c.fillText('ESPRESSO',20,42); c.font='22px monospace'; c.fillText('₡ · INSERIRE',20,78); }).t }), 0,1.28,-.181,PI,cm);
+  add(new THREE.BoxGeometry(.16,.04,.1), S1(0x0a0a0a,.4), 0,.9,-.16,0,cm);
+  RL.coffeeCup=add(new THREE.CylinderGeometry(.035,.028,.08,12), S1(0xeeeeea,.4), 0,.96,-.15,0,cm); RL.coffeeCup.visible=false;
+  R.col.push({ x0:-1.68, x1:-1.02, z0:3.45, z1:4.0 });
+  // lavandino con specchio
+  const sk=new THREE.Group(); sk.position.set(.65,0,3.78); g.add(sk);
+  add(new THREE.BoxGeometry(.6,.16,.42), S1(0xe8e6e0,.25), 0,.82,0,0,sk);
+  add(new THREE.BoxGeometry(.48,.06,.32), S1(0x9aa1a6,.2,.6), 0,.88,0,0,sk);
+  add(new THREE.CylinderGeometry(.04,.05,.72,10), S1(0xe8e6e0,.25), 0,.36,.06,0,sk);
+  const tap=add(new THREE.CylinderGeometry(.012,.012,.18,8), S1(0xcfd4d8,.15,1), 0,.98,.15,0,sk); tap.rotation.x=PI/2-.4;
+  const mir=add(new THREE.PlaneGeometry(.5,.62), new THREE.MeshStandardMaterial({ color:0xb8c2c8, roughness:.18, metalness:.55 }), 0,1.55,.2,PI,sk);
+  RL.water=add(new THREE.CylinderGeometry(.006,.006,.12,6), new THREE.MeshBasicMaterial({ color:0x9fc4d8, transparent:true, opacity:.6 }), 0,.92,.08,0,sk); RL.water.visible=false;
+  R.col.push({ x0:.33, x1:.97, z0:3.55, z1:4.0 });
+  // bacheca di sughero sopra la scrivania
+  RL.boardTex=textCanvas(512,360,()=>{}); RL.board=add(new THREE.PlaneGeometry(1.0,.7), new THREE.MeshStandardMaterial({ map:RL.boardTex.t, roughness:.9 }), 2.462,1.72,3.35,-PI/2);
+  add(new THREE.BoxGeometry(.03,.76,1.06), S1(0x5a3d22,.7), 2.485,1.72,3.35);
+  // radio sulla scrivania
+  const rd=new THREE.Group(); rd.position.set(2.28,.765,3.15); rd.rotation.y=-PI/2-.3; g.add(rd);
+  add(new THREE.BoxGeometry(.3,.17,.11), S1(0x5b3a24,.6), 0,.085,0,0,rd);
+  add(new THREE.PlaneGeometry(.12,.11), S1(0x1a1a1a,.9), -.07,.085,.056,0,rd);
+  RL.radioLed=add(new THREE.SphereGeometry(.008,6,4), new THREE.MeshBasicMaterial({ color:0x331100 }), .09,.13,.057,0,rd);
+  add(new THREE.CylinderGeometry(.004,.004,.32,4), S1(0xaaaaaa,.3,1), .12,.3,-.03,0,rd);
+  drawBoard();
+  // punti di interazione
+  RL.items=[
+    { id:'term', label:'TERMINALE', x:2.0, y:1.0, z:2.6, r:1.9 },
+    { id:'coffee', label:'CAFFÈ', x:-1.35, y:1.0, z:3.6, r:1.5 },
+    { id:'sink', label:'LAVA IL MOCIO', x:.65, y:.9, z:3.7, r:1.4 },
+    { id:'cot', label:'DORMI', x:-2.0, y:.5, z:2.35, r:1.6 },
+    { id:'locker', label:'ARMADIETTO', x:-2.2, y:1.2, z:3.4, r:1.4 },
+    { id:'board', label:'BACHECA', x:2.45, y:1.7, z:3.35, r:1.7 },
+    { id:'radio', label:'RADIO', x:2.28, y:.85, z:3.15, r:1.4 },
+  ];
+}
+function roomTarget(){
+  const fx=-Math.sin(P.yaw)*Math.cos(P.pitch), fy=Math.sin(P.pitch), fz=-Math.cos(P.yaw)*Math.cos(P.pitch); let best=null, bs=-1;
+  for (const it of RL.items){ const dx=it.x-P.x, dy=it.y-1.55, dz=it.z-P.z, d=Math.hypot(dx,dz); if (d>it.r+.4) continue; const l=Math.hypot(dx,dy,dz)||1, c=(dx*fx+dy*fy+dz*fz)/l; if (c<.72) continue; const sc=c-d*.08; if (sc>bs){ bs=sc; best=it; } }
+  return best;
+}
+function drawBoard(){
+  if (!RL.boardTex) return; const c=RL.boardTex.c.getContext('2d'), w=512, h=360, r=mulberry32(7);
+  c.fillStyle='#a07a4c'; c.fillRect(0,0,w,h); for (let i=0;i<3000;i++){ c.fillStyle=`rgba(${60+r()*60},${40+r()*30},20,${r()*.25})`; c.fillRect(r()*w,r()*h,2,2); }
+  const pins=[]; let k=0;
+  const items=(S.items||[]).slice(-14), tapes=(S.tapes||[]).length, files=(S.files||[]).length;
+  items.forEach((i,n)=>{ const x=20+(n%7)*70+r()*10, y=20+Math.floor(n/7)*95+r()*10; c.save(); c.translate(x+28,y+36); c.rotate((r()-.5)*.25); c.fillStyle='#ece6d6'; c.fillRect(-28,-36,56,72); c.fillStyle=ITEMS[i].r==='cursed'?'#4a0a08':ITEMS[i].r==='rare'?'#6a5410':'#2a2a2a'; c.fillRect(-23,-31,46,46); c.fillStyle='#222'; c.font='9px monospace'; c.fillText(ITEMS[i].name.slice(0,9),-25,28); c.restore(); pins.push([x+28,y+4]); });
+  for (let t=0;t<Math.min(tapes,8);t++){ const x=30+t*58, y=240; c.fillStyle='#1d1d1f'; c.fillRect(x,y,50,32); c.fillStyle='#d8d0b8'; c.fillRect(x+6,y+5,38,10); c.fillStyle='#555'; c.beginPath(); c.arc(x+16,y+23,5,0,7); c.arc(x+34,y+23,5,0,7); c.fill(); pins.push([x+25,y]); }
+  for (let f=0;f<files;f++){ const x=30+f*75, y=292; c.fillStyle='#d9c48a'; c.fillRect(x,y,62,48); c.fillStyle='#a3241c'; c.fillRect(x+4,y+6,40,6); pins.push([x+31,y]); }
+  c.strokeStyle='rgba(170,20,16,.85)'; c.lineWidth=2; for (let i=1;i<pins.length;i+=2){ const a=pins[i-1], b=pins[Math.min(pins.length-1,i+1)]; c.beginPath(); c.moveTo(a[0],a[1]); c.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2+20,b[0],b[1]); c.stroke(); }
+  pins.forEach(([x,y])=>{ c.fillStyle='#c81f1f'; c.beginPath(); c.arc(x,y,4,0,7); c.fill(); });
+  if (!pins.length){ c.fillStyle='#ece6d6'; c.fillRect(170,130,170,90); c.fillStyle='#333'; c.font='16px monospace'; c.fillText('Appendi qui ciò',185,165); c.fillText('che trovi.',185,190); }
+  RL.boardTex.t.needsUpdate=true;
+}
+function roomUse(it){
+  if (!it) return;
+  if (it.id==='term') return openTerm();
+  if (it.id==='coffee'){ const cost=Math.max(5,Math.round(12*SECT[S.sector].mult));
+    if (S.buff&&S.buff.coffee){ toast('Ne hai già bevuto uno. Il cuore ti batte abbastanza.','',2200); return; }
+    if (S.cr<cost){ toast(`Un caffè costa ₡${fmt(cost)}.`,'red',2000); return; }
+    S.cr-=cost; S.buff=Object.assign(S.buff||{},{ coffee:true }); save(); A.play('vending',{vol:.6}); A.play('printer',{vol:.25,rate:1.6,dur:1.6}); RL.coffeeCup.visible=true; RL.steam=4;
+    toast(`<b>CAFFÈ</b> · -₡${fmt(cost)}<br><span style="font-size:12px">Prossimo turno: fiato che torna più in fretta, passo più svelto.</span>`,'grn',3600); return; }
+  if (it.id==='sink'){ const d=S.dirt||0; A.play('splash',{vol:.6}); A.play('drip',{vol:.5}); RL.water.visible=true; setTimeout(()=>RL.water.visible=false,1800); setTimeout(()=>A.play('mop',{vol:.5,dur:.8}),500);
+    S.dirt=0; save(); toast(d>.05?`Mocio sciacquato e secchio cambiato. Acqua rossa nello scarico.`:'Il mocio è già pulito.','',2600); return; }
+  if (it.id==='cot'){ if (S.buff&&S.buff.rest){ toast('Hai già riposato. Il prossimo turno ti aspetta.','',2200); return; }
+    S.buff=Object.assign(S.buff||{},{ rest:true }); S.dream=(S.dream||0); const dr=DREAMS[S.dream%DREAMS.length]; S.dream++; save(); A.play('creak',{vol:.5});
+    fade(true); setTimeout(()=>{ story(dr, ()=>{ fade(false); show(H.hud,true); toast('<b>RIPOSATO</b><br><span style="font-size:12px">Prossimo turno: pulisci il 10% più in fretta.</span>','grn',3200); }, { btn:'SVEGLIATI' }); },700); return; }
+  if (it.id==='locker') return openLocker();
+  if (it.id==='board'){ drawBoard(); TT.tab='val'; openTerm('val'); return; }
+  if (it.id==='radio'){ G.radio=((G.radio||0)+1)%3; RL.radioLed.material.color.setHex(G.radio?0xff8a20:0x331100); A.play('radio',{vol:.5,dur:.6});
+    if (G.radio===1){ radioTalk(); toast('Radio Meridian · 87.9','',1800); } else if (G.radio===2) toast('Notturno · musica','',1800); else toast('Radio spenta','',1400); }
+}
+const RADIO_LINES=['…bollettino interno. Nessun incidente da segnalare negli ultimi trecento turni…','…si ricorda ai dipendenti che la Segreteria del Presidente è aperta tutte le notti, dalle 22 alle 22…','…e ora le condizioni del tempo: pioggia. Pioggia. Pioggia sugli annunci di lavoro…','…dedica speciale per il dipendente #{n}, da parte di un collega che non ricorda il suo nome…','…il Presidente ringrazia il personale delle pulizie per la discrezione…','…interrompiamo le trasmissioni. C\'è qualcosa nel vano dell\'ascensore. Riprenderemo tra…'];
+function radioTalk(){ if (G.radio!==1 || G.state!=='room') return; hsub(`<b>RADIO:</b> ${pick(RADIO_LINES).replace('{n}',pad(S.emp))}`,6); A.play('radio',{vol:.25,dur:5}); clearTimeout(radioTalk.h); radioTalk.h=setTimeout(radioTalk,14000); }
+const GLOVES=[['Giallo',0xd9ac22,0],['Blu nitrile',0x3a6fd0,3],['Nero',0x1a1a1a,8],['Bianco',0xe8e6e0,15],['Rosso',0xa3241c,25]];
+const SLEEVES=[['Blu Meridian','#3d4b63',0],['Grigio',"#5a5d61",5],['Verde ospedale','#4f6b5a',12],['Arancio alta visibilità','#c86a1a',20]];
+function openLocker(){
+  const f=$('#form'); const gs=GLOVES.map((g,i)=>`<label style="opacity:${S.shifts>=g[2]?1:.4}"><input type="radio" name="gl" value="${i}" ${(S.glove||0)===i?'checked':''} ${S.shifts>=g[2]?'':'disabled'}> ${g[0]}${S.shifts>=g[2]?'':` (turno ${g[2]})`}</label>`).join('');
+  const ss=SLEEVES.map((g,i)=>`<label style="opacity:${S.shifts>=g[2]?1:.4}"><input type="radio" name="sl" value="${i}" ${(S.sleeve||0)===i?'checked':''} ${S.shifts>=g[2]?'':'disabled'}> ${g[0]}${S.shifts>=g[2]?'':` (turno ${g[2]})`}</label>`).join('');
+  f.innerHTML=`<div class="fp"><div class="fh"><b>ARMADIETTO</b> · DIPENDENTE #${pad(S.emp)}</div><div class="fr"><span>Guanti</span>${gs}</div><div class="fr"><span>Divisa</span>${ss}</div><div class="fs">Dentro, in fondo, un biglietto di chi lo usava prima: <i>"non lasciare niente di tuo qui. lo trovano."</i></div><button class="fb" id="formX">CHIUDI</button></div>`;
+  show(f,true); requestAnimationFrame(()=>f.classList.add('on')); A.play('handle',{vol:.5});
+  f.oninput=e=>{ const t=e.target; if (t.name==='gl'){ S.glove=+t.value; applyOutfit(); } if (t.name==='sl'){ S.sleeve=+t.value; applyOutfit(); } save(); };
+  $('#formX').onclick=()=>{ A.play('handle',{vol:.4}); f.classList.remove('on'); setTimeout(()=>show(f,false),350); };
+}
+function applyOutfit(){ const g=GLOVES[S.glove||0]; if (rubberMat.m) rubberMat.m.color.setHex(g[1]).multiplyScalar(g[1]===0xd9ac22?1:1.25); const sm=sleeveMat.m; if (sm) sm.color.set(SLEEVES[S.sleeve||0][1]).multiplyScalar(2.4); }
+function updRoomLife(dt){
+  if (RL.steam>0 && RL.coffeeCup){ RL.steam-=dt; if (Math.random()<dt*10){ const p=RL.coffeeCup.getWorldPosition(_wv3); emit(p.x,p.y+.06,p.z,rnd(-.05,.05),rnd(.2,.4),rnd(-.05,.05),1.2,.8,.8,.8); } if (RL.steam<=0) RL.coffeeCup.visible=!!(S.buff&&S.buff.coffee); }
+}
+
 // ================= SCOPERTE: scritte, apparizioni, easter egg, finali =================
 const WRITS=['NON SEI IL PRIMO','CONTA I CARTELLINI','LEI NON MANGIA. PULISCE.','NON APRIRE LA PORTA','#{emp} TOCCA A TE','IL SUPERVISORE NON ESISTE','GIÀ TIMBRATO','SIAMO ANCORA QUI','SOTTO IL PAVIMENTO RESPIRA','ASCOLTA I NASTRI','SETTE OCCHI','TORNA PRIMA DELLO ZERO','CI HA RICONOSCIUTI','QUESTA NON È VERNICE'];
 const EGGS={ cctv:'Ti osservano', poster:'Il volantino', knock:'Qualcuno risponde', dead:'Cartellini cessati', ora:'Ora morta', xmas:'Festa annullata', self:'Chiamata da te stesso', resign:'Dimissioni', apparition:'Il collega', head:'Non guardarlo negli occhi', clock:'Diagnostica' };
@@ -3196,7 +3313,7 @@ function update(dt){
   const wantRun = play && (G.state==='shift'||G.state==='dying') && !G.cleaning && !(G.carry&&G.carry.length) && my>.35 && (Math.hypot(IN.mx,IN.my)>.94 || IN.keys.ShiftLeft || IN.keys.ShiftRight);
   G.running = wantRun && G.stam>0;
   if (G.running){ G.stam=Math.max(0,G.stam-dt); if (!G.sprinted){ G.sprinted=true; conTrack('sprint'); } }
-  else G.stam=Math.min(stamMax(), G.stam+dt*(my>.1?.35:.7));
+  else G.stam=Math.min(stamMax(), G.stam+dt*(my>.1?.35:.7)*(G.coffee?1.5:1));
   if (G.state==='shift' && G.stam<stamMax()*.25){ G.pantCd-=dt; if (G.pantCd<=0){ G.pantCd=.95; A.pant(); } }
   const sp=moveSpd()*(G.cleaning?.55:1)*(G.running?1.65:1), fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw), rx=Math.cos(P.yaw), rz=-Math.sin(P.yaw);
   if (G.state==='cine') updCine(dt);
@@ -3270,8 +3387,8 @@ function update(dt){
     for (let d=.35; d<Math.min(nd*cp,4); d+=.3){ const x=P.x+fx*d, z=P.z+fz*d; let hit=false; for (const li of lists){ for (const b of li){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ nd=Math.min(nd,d/Math.max(.2,cp)); break; } }
     G.expo=lerp(G.expo||1, clamp((nd-.15)/2.8,.12,1), Math.min(1,dt*6)); }
   if (DIR.flashOff>0) fl=0;
-  G.vmcT=(G.vmcT||0)-dt; if (G.vmcT<=0){ G.vmcT=.5; vmClampTree(camera); vmLayers(); if (L.group) lmTree(L.group); lmTree(BEAST.g); }
-  lmUpd(dt);
+  G.vmcT=(G.vmcT||0)-dt; if (G.vmcT<=0){ G.vmcT=.5; vmClampTree(camera); vmLayers(); applyOutfit(); if (G.state!=='room' && G.radio){ G.radio=0; if (RL.radioLed) RL.radioLed.material.color.setHex(0x331100); } if (L.group) lmTree(L.group); lmTree(BEAST.g); }
+  lmUpd(dt); updRoomLife(dt);
   { // la torcia contro un muro vicino non deve bruciare l'immagine: si attenua con la distanza dall'ostacolo davanti
     const fx=-Math.sin(P.yaw)*Math.cos(P.pitch), fz=-Math.cos(P.yaw)*Math.cos(P.pitch), fy=Math.sin(P.pitch); let d=2.2;
     if (fy<-.75) d=Math.min(d,1.6/(-fy)); else for (let t=.15;t<2.2;t+=.1){ const x=P.x+fx*t, z=P.z+fz*t; let hit=false; for (const lst of [L.group&&L.group.visible?L.col:null, R.col]){ if (!lst) continue; for (const b of lst){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ d=t; break; } }
@@ -3295,7 +3412,7 @@ function update(dt){
   // audio 3D: ascoltatore, ronzio dei neon vicini, colonna sonora
   if (audNow){ A.listen(P.x,1.62,P.z,P.yaw); POOL.forEach((e,i)=>A.setHum(i, e.l.position.x, e.l.position.z, e.fix && L.group && L.group.visible ? e.fade*Math.max(0,e.fix.cur) : 0)); }
   const ten = G.state==='shift' ? .15+.85*clamp(1-G.time/Math.max(1,G.tmax),0,1) : G.state==='dying'||G.state==='jump' ? 1 : G.state==='after' ? .55 : G.state==='cine' ? .35+G.cineDanger : .1;
-  if (audNow){ A.musicTick(G.musAcc, ten, S.set.music && ['shift','dying','after','cine','closing'].includes(G.state)); G.musAcc=0; }
+  if (audNow){ A.musicTick(G.musAcc, ten, (S.set.music && ['shift','dying','after','cine','closing'].includes(G.state)) || (G.state==='room' && G.radio===2)); G.musAcc=0; }
   G.crtT-=dt; if (G.crtT<=0){ G.crtT=.5; drawCRT(); }
   // --- camera ---
   G.shake*=Math.exp(-dt*5);

@@ -105,7 +105,7 @@ export const ACH = [
   { id:'lett', n:'Carta e colla', d:'Ricomponi la lettera di #0031.', c:s=>ITEMS.every((x,i)=>x.r!=='story'||s.items.includes(i)) },
   { id:'cams', n:'Occhi ovunque', d:'Una telecamera vede la bestia.', c:s=>(s.stats.camSpot||0)>=1 },
   { id:'clk', n:'Diagnostica', d:'Trova il menu nascosto del marcatempo.', c:s=>(s.eggs||[]).includes('clock') },
-  { id:'help', n:'Spirito di squadra', d:'Soccorri 3 colleghi feriti.', c:s=>(s.stats.helped||0)>=3 },
+  { id:'help', n:'Spirito di squadra', d:'Libera 3 colleghi intrappolati.', c:s=>(s.stats.helped||0)>=3 },
   { id:'task', n:'Tuttofare', d:'Completa 100 compiti speciali.', c:s=>(s.stats.tasks||0)>=100 },
   { id:'kits', n:'Cassetta completa', d:'Possiedi tutti gli attrezzi.', c:s=>s.up.scraper&&s.up.spray&&s.up.vac },
 ];
@@ -136,7 +136,7 @@ export const MESS_INFO = {
   egg:     { name:'Sacca di uova', base:24, hp:2.3, r:.5, verb:'SCHIACCIA', task:true },
   bag:     { name:'Sacco di resti', base:30, hp:.6, r:.5, tool:'hand', verb:'AFFERRA', task:true },
   locker:  { name:'Armadietto chiuso', base:8, hp:1.4, r:.5, tool:'hand', verb:'APRI', task:true },
-  mate:    { name:'Collega ferito', base:5, hp:3.2, r:.6, tool:'hand', verb:'SOCCORRI', task:true },
+  mate:    { name:'Collega intrappolato', base:5, hp:3.4, r:.7, tool:'hand', verb:'SOLLEVA', task:true },
 };
 
 export const NOISES = ['ventilazione','ventilazione','assestamento strutturale','impianto idraulico','nessuno','ventilazione notturna'];

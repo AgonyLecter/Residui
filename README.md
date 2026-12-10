@@ -20,6 +20,9 @@ Incrementale horror in prima persona per telefono. Sei stato assunto da Meridian
 Creato da AgonyApp
 
 ## Crediti asset
+
+- Personaggi umani: MakeHuman (asset di sistema CC0), generati con MPFB in Blender (`.github/workflows/build-humans.yml`).
+- Animazioni dei personaggi: CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu — creato con il finanziamento NSF EIA-0196217 (conversione BVH di B. Hahne / cgspeed).
 - Mani: WebXR Input Profiles "generic-hand" — W3C Software and Document License.
 - Testa: scansione "Infinite" di Lee Perry-Smith (Infinite Realities, ir-ltd.net) — CC BY 3.0.
 - Motore: Three.js (MIT).

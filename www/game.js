@@ -476,6 +476,7 @@ function unblockLevel(inst){
 const overlap = (a,b) => a.x0<b.x1 && a.x1>b.x0 && a.z0<b.z1 && a.z1>b.z0;
 
 function buildLevel(si, seed){
+  for (const h of HUM.list) if (h!==FIGH && h!==SWEEP) h.remove();
   clearLevel();
   const sec=SECT[si], th=sec.th, rng=mulberry32(seed), W=sec.W, H=sec.H, X0=-W*C/2, Z0=-H*C;
   const g = new THREE.Group(); L.group = g; scene.add(g);
@@ -1319,7 +1320,7 @@ function lmMat(mat){
       reflectedLight.indirectDiffuse += uLmC*irr*material.diffuseColor*uLmOn*0.3; } }`); };
   mat.customProgramCacheKey=()=>(pk?pk():'')+'|lm'; mat.needsUpdate=true;
 }
-function lmTree(root){ root.traverse(o=>{ if (o.isMesh && o.layers.mask===1){ if (Array.isArray(o.material)) o.material.forEach(lmMat); else lmMat(o.material); } }); }
+function lmTree(root){ root.traverse(o=>{ if (o.isMesh && o.layers.mask===1 && !o.userData.noLM){ if (Array.isArray(o.material)) o.material.forEach(lmMat); else lmMat(o.material); } }); }
 
 // ================= RESIDUI: BERSAGLIO E PULIZIA =================
 function findTarget(){
@@ -1384,7 +1385,7 @@ function pickItem(si){
 function glintCursed(){ return glintCursed.m||(glintCursed.m=new THREE.MeshBasicMaterial({ color:new THREE.Color(3,.15,.1) })); }
 function foundItem(i){
   if (S.items.includes(i)) return;
-  S.items.push(i); S.noItem=0; G.foundItem=true; A.itemSting(); vib([30,60,30]); showPickup(i);
+  S.items.push(i); S.noItem=0; G.foundItem=true; G.grabT=2.6; A.itemSting(); vib([30,60,30]); showPickup(i);
   const it=ITEMS[i], tag=it.r==='rare'?'<b style="color:#ffd76a">OGGETTO RARO</b>':it.r==='cursed'?'<b style="color:#ff5a3a">OGGETTO MALEDETTO</b>':it.r==='story'?'<b style="color:#9fd">FRAMMENTO</b>':'<b>OGGETTO RINVENUTO</b>';
   toast(`${tag}<br>${it.name}<br><span style="font-size:12px;color:#aaa">Archiviato sul terminale · collezione ${SECT[it.s].name.split(' —')[0]} ${S.items.filter(j=>ITEMS[j].s===it.s).length}/${ITEMS.filter(x=>x.s===it.s).length}</span>`,'item',4600);
   if (G.state==='shift'){
@@ -1439,9 +1440,9 @@ function startPhone(){
 function endPhone(){ if (!G.phone) return; G.phone.stop(); G.phone=null; G.phoneDone=true; if (phoneLed) phoneLed.visible=false; }
 function answerPhone(){
   if (!G.phone) return;
-  if (S.stats.phone===6){ endPhone(); A.phoneVoice(4.2); hsub(`<b>TELEFONO:</b> Sono io. Sono il Dipendente #${pad(S.emp)}. Ti sto chiamando da domani. Non venire.`,7); S.stats.phone++; egg('self'); return; }
+  if (S.stats.phone===6){ endPhone(); G.phoneT=7; A.phoneVoice(4.2); hsub(`<b>TELEFONO:</b> Sono io. Sono il Dipendente #${pad(S.emp)}. Ti sto chiamando da domani. Non venire.`,7); S.stats.phone++; egg('self'); return; }
   const seen=S.phoneSeen||(S.phoneSeen=[]); let idx=PHONE.findIndex((_,i)=>!seen.includes(i)); if (idx<0) idx=Math.floor(Math.random()*PHONE.length); else seen.push(idx);
-  endPhone(); A.phoneVoice(4.2); vib([25]);
+  endPhone(); A.phoneVoice(4.2); vib([25]); G.phoneT=6.5; A.play('handle',{vol:.4,rate:1.6});
   const bonus=Math.max(1,Math.round(30*SECT[S.sector].mult*payMult())); G.pend+=bonus;
   hsub(`<b>TELEFONO:</b> ${PHONE[idx]}`, 6.5); setTimeout(()=>popup('+₡'+fmt(bonus)+' reperibilità'),900);
   S.stats.phone++; conTrack('phone'); checkAch();
@@ -1668,7 +1669,7 @@ function tabSys(){
   ${S.ended?'<div class="row"><div class="rn">Finale e titoli di coda</div><button class="tbtn" data-a="end">RIVEDI</button></div>':''}
   <div class="row"><div class="rn">Cancella i progressi<small>Azzera crediti, forniture, piani e archivio</small></div><button class="tbtn red" data-a="reset">${TT.resetArm?'CONFERMA':'CANCELLA'}</button></div>
   <p class="dim" style="margin-top:16px">Turni: ${S.shifts} · Residui rimossi: ${fmt(S.stats.cleaned)} · Guadagno totale: ₡${fmt(S.stats.earned)} · Miglior turno: ₡${fmt(S.stats.best)}</p>
-  <p class="dim">RESIDUI — Creato da AgonyApp</p><p class="dim" style="font-size:.8em">Mani: WebXR Generic Hand (W3C Software License). Scansione testa "Infinite" di Lee Perry-Smith, CC BY 3.0 (ir-ltd.net). Three.js (MIT).</p>`;
+  <p class="dim">RESIDUI — Creato da AgonyApp</p><p class="dim" style="font-size:.8em">Mani: WebXR Generic Hand (W3C Software License). Scansione testa "Infinite" di Lee Perry-Smith, CC BY 3.0 (ir-ltd.net). Personaggi: MakeHuman (CC0). Animazioni: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, NSF EIA-0196217). Three.js (MIT).</p>`;
 }
 tTabs.addEventListener('click', e=>{ const b=e.target.closest('[data-tab]'); if (!b) return; A.uiClick(); for (let i=0;i<5;i++) setTimeout(A.typeClick, i*45+Math.random()*30); TT.tab=b.dataset.tab; TT.resetArm=false; renderTerm(); tC.scrollTop=0; });
 tC.addEventListener('click', e=>{
@@ -1815,7 +1816,7 @@ function endingRoll(){
     let ids=''; for (let i=1;i<=S.emp;i++) ids+= i===S.emp ? `<b><s>#${pad(i)}</s></b>` : `<s>#${pad(i)}</s>`;
     e.innerHTML=`<div class="rollBox"><div class="roll" id="roll"><div class="gap"></div><h1>RESIDUI</h1><div class="sm">Creato da AgonyApp</div><div class="gap"></div>
       <div class="sm">IN MEMORIA DEL PERSONALE NOTTURNO</div><div class="ids">${ids}</div><div class="gap"></div>
-      <div class="sm">Meridian Servizi Integrati ringrazia per la collaborazione.</div><div class="gap"></div><div class="sm">Mani: WebXR Generic Hand · W3C</div><div class="sm">Scansione "Infinite" di Lee Perry-Smith · CC BY 3.0</div><div class="sm">Motore: Three.js</div><div class="sm">Nessun residuo è andato sprecato.</div><div class="gap"></div>
+      <div class="sm">Meridian Servizi Integrati ringrazia per la collaborazione.</div><div class="gap"></div><div class="sm">Mani: WebXR Generic Hand · W3C</div><div class="sm">Scansione "Infinite" di Lee Perry-Smith · CC BY 3.0</div><div class="sm">Personaggi: MakeHuman · CC0</div><div class="sm">Motion capture: CMU Graphics Lab (mocap.cs.cmu.edu)</div><div class="sm">Motore: Three.js</div><div class="sm">Nessun residuo è andato sprecato.</div><div class="gap"></div>
       <h1 style="font-size:clamp(40px,7vmax,80px)">RESIDUI</h1><div class="sm">Creato da AgonyApp</div><div class="gap"></div></div></div>
       <div id="endBtns"><button class="tbtn" id="btnEndCont">CONTINUA A LAVORARE</button></div>`;
     const roll=$('#roll'), box=e.querySelector('.rollBox'); let y=box.clientHeight; const t0=performance.now();
@@ -2494,7 +2495,7 @@ function entDown(e){
   if (act==='rules'){ A.play('paper',{vol:.7}); openNote('REGOLAMENTO DEL TURNO','1. Timbrare il cartellino all\'ingresso.\n2. Rimuovere ogni residuo dagli uffici assegnati.\n3. Rientrare nel locale di servizio prima dello zero e chiudere la porta di sicurezza.\n4. Non aprire la porta di sicurezza per nessun motivo dopo la chiusura.\n5. Non fare domande sui residui.\n\nLa direzione declina ogni responsabilità per il personale rimasto negli uffici.','OBBLIGATORIO'); return; }
   if (act==='missing' && cnt0('missing')>=5){ ENT.eggN.missing=0; A.play('whisper1',{vol:.6}); openNote('SCOMPARSO','Dipendente #'+pad(S.emp)+' · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta: domani.\n\nChiunque abbia informazioni non le comunichi.'); egg('poster'); return; }
   if (act==='missing'){ A.play('paper',{vol:.7}); openNote('SCOMPARSO','Dipendente #0031 · addetto alle pulizie, turno notturno.\n\nVisto l\'ultima volta all\'interno degli uffici del Piano Terra.\n\nMeridian Servizi Integrati comunica che il contratto è stato regolarmente risolto. Si prega di non affiggere altri avvisi in bacheca.',''); return; }
-  if (act==='credits'){ A.play('paper',{vol:.7}); openNote('RESIDUI','Creato da AgonyApp.\n\nMani: WebXR Generic Hand (W3C). Scansione testa "Infinite" di Lee Perry-Smith (CC BY 3.0). Arredi, materiali e suoni: Poly Haven, Freesound e OpenGameArt (CC0). Motore: Three.js.',''); return; }
+  if (act==='credits'){ A.play('paper',{vol:.7}); openNote('RESIDUI','Creato da AgonyApp.\n\nMani: WebXR Generic Hand (W3C). Scansione testa "Infinite" di Lee Perry-Smith (CC BY 3.0). Personaggi: MakeHuman (CC0). Motion capture: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, NSF EIA-0196217). Arredi, materiali e suoni: Poly Haven, Freesound e OpenGameArt (CC0). Motore: Three.js.',''); return; }
   if (act==='door'){ A.play('bang1',{vol:.35,rate:1.4,dur:.3}); ENT.knock=(ENT.knockT>G.titleT-1.5)?ENT.knock+1:1; ENT.knockT=G.titleT;
     if (ENT.knock===4 && S.shifts>=2){ ENT.knock=0; setTimeout(()=>{ A.play('bang1',{vol:.5,rate:.8,dur:.3}); setTimeout(()=>A.play('bang1',{vol:.55,rate:.75,dur:.3}),380); setTimeout(()=>A.play('bang1',{vol:.6,rate:.7,dur:.3}),760); setTimeout(()=>A.play('bang1',{vol:.65,rate:.7,dur:.3}),1140); vib([40,340,40,340,40,340,40]); egg('knock'); },1400); }
     else if (ENT.knock===1) toast('La porta è bloccata. Prima timbra.','red'); }
@@ -2624,7 +2625,7 @@ function buildEvent(){
   const n=night(), ex=SECT[S.sector].exp;
   const opts=['flicker','radio','handle','crawl','laugh','flicker'];
   if (n>=1) opts.push('fake','fake');
-  if (ex>=2) opts.push('glimpse'); if (n>=2) opts.push('apparition','apparition');
+  if (ex>=2) opts.push('glimpse'); if (n>=2) opts.push('apparition','apparition'); if (n>=2 && humOK()) opts.push('sweeper');
   if (ex>=3 || n>=4) opts.push('breath');
   const e=pick(opts);
   if (e==='flicker'){ const fs=(L.fx||[]).map(f=>[f,Math.hypot(f.x-P.x,f.z-P.z)]).filter(a=>a[1]<14).sort((a,b)=>b[1]-a[1]);
@@ -2638,6 +2639,7 @@ function buildEvent(){
   else if (e==='laugh'){ const [x,z]=around(8,14); A.playAt('laugh',x,1.5,z,{vol:.7}); }
   else if (e==='fake'){ const a=P.yaw+PI+rnd(-.5,.5); DIR.fake={ x:P.x-Math.sin(a)*rnd(4,7), z:P.z-Math.cos(a)*rnd(4,7), t:2.2 }; for (let i=0;i<4;i++) setTimeout(()=>A.trackPing(.7),i*350); }
   else if (e==='apparition'){ if (!apparition()) lowEvent(); }
+  else if (e==='sweeper'){ if (!sweeperEvent()) lowEvent(); }
   else if (e==='glimpse'){ if (tryGlimpse()) A.breathAt(BEAST.g.position.x,BEAST.g.position.z,2.5); }
   else runEvent('breath');
 }
@@ -2881,7 +2883,7 @@ function mateMesh(){
   return g;
 }
 function updMates(dt){
-  for (const m of L.messes){ if (m.type!=='mate' || !m.mate || !m.g.visible) continue; const g=m.mate, t=G.t+m.x, hr=g.userData.hands&&g.userData.hands[0];
+  for (const m of L.messes){ if (m.type==='mate' && m.hum){ mateHumanUpd(m,dt); continue; } if (m.type!=='mate' || !m.mate || !m.g.visible) continue; const g=m.mate, t=G.t+m.x, hr=g.userData.hands&&g.userData.hands[0];
     if (m.crawl!==undefined){ m.crawl+=dt; const k=Math.min(1,m.crawl/3); g.userData.head.position.z=.36+k*.9; g.userData.arm.position.z=.3+k*.9; if (hr) hr.root.position.z+=dt*.3; g.userData.under.position.z=k*.9; if (m.crawl>3.2){ g.userData.head.visible=false; g.userData.arm.visible=false; g.userData.under.visible=false; g.userData.hands.forEach(h=>h.root.visible=false); } continue; }
     if (hr && !m.done){ const c=.25+.35*(.5+.5*Math.sin(t*2.3)), tw=Math.sin(t*19)*.08; poseHand(hr,{ thumb:[c*.6,c*.6], index:[c+tw,c*1.2,c*.7], middle:[c*1.1,c*1.2,c*.7], ring:[c*1.2+tw,c*1.3,c*.8], pinky:[c*1.3,c*1.3,c*.8] },.2,.15); }
     const near=Math.hypot(m.x-P.x,m.z-P.z)<2.4; if (g.userData.head) g.userData.head.rotation.y=lerp(g.userData.head.rotation.y,near?.25:Math.sin(t*.5)*.1,Math.min(1,dt*2)); }
@@ -2912,6 +2914,7 @@ function addTask(type, rng, at){
   if (type==='lamp'){ const f=at&&at.fx; if (!f) return null; m.fx=f; m.fy=WH-.25; const t=new THREE.Mesh(new THREE.BoxGeometry(.9,.05,.1), SMAT(0x9a9a92,.4,.3,0x000000)); t.position.set(.1,WH-.45,0); t.rotation.z=.45; G2.add(t); m.tube=t; m.hl=t; m.dry=true; m.keep=true;
     const w=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.4,4), SMAT(0x111111,.8)); w.position.set(-.25,WH-.25,0); G2.add(w); }
   if (type==='locker'){ const w=at&&at.wall; if (w) G2.rotation.y=Math.atan2(w.nx,w.nz); const lk=lockerMesh(); G2.add(lk); m.lk=lk; m.hl=lk.children[0].children[0]; L.col.push({x0:m.x-.28,x1:m.x+.28,z0:m.z-.28,z1:m.z+.28}); m.opt=true; m.dry=true; m.keep=true; m.fy=1.1; }
+  if (type==='mate' && humOK()){ m.opt=true; m.dry=true; m.fy=.3; m.fake=night()>=4 && Math.random()<.35; m.groanT=2; const pp=freePoint(rng,.6); if (pp){ m.x=pp[0]; m.z=pp[1]; G2.position.set(m.x,0,m.z); } mateHumanSetup(m); L.group.add(G2); L.messes.push(m); return m; }
   if (type==='mate'){ const w=at&&at.wall; if (w){ G2.rotation.y=Math.atan2(w.nx,w.nz); } const mt=mateMesh(); G2.add(mt); m.mate=mt; m.hl=mt.userData.piv.children[0].children[0]; m.opt=true; m.dry=true; m.fy=.3; m.fake=night()>=4 && Math.random()<.35; m.groanT=2; }
   L.group.add(G2); L.messes.push(m); return m;
 }
@@ -2939,7 +2942,8 @@ function taskStep(m, pw, dt, main){
   if (t==='egg'){ m.egg.userData.sacs.forEach((s,i)=>{ const k=clamp((1-r)*m.egg.userData.sacs.length-i,0,1); s.scale.set(1+k*.5,Math.max(.05,1-k),1+k*.5); }); if (main && Math.random()<dt*6){ A.squish(); lensBlood(1,false); } }
   if (t==='lamp'){ m.tube.rotation.z=.45*r; m.tube.position.y=WH-.45+.3*(1-r); if (Math.random()<dt*8) emit(m.x+rnd(-.2,.2),WH-.3,m.z+rnd(-.2,.2),rnd(-1,1),rnd(-.5,.5),rnd(-1,1),rnd(.3,.7),4,2,.6); if (main && Math.random()<dt*2) A.zapAt(m.x,m.z); }
   if (t==='locker'){ m.lk.userData.lock.rotation.z=(1-r)*1.2; if (m.hp<=m.max*.5) m.lk.userData.door.rotation.y=-(1-r*2)*1.9; }
-  if (t==='mate'){ if (m.faked) return; const lift=(1-r); m.mate.userData.piv.rotation.x=-lift*.95+Math.sin(G.t*30)*.01*(r<1?1:0); if (main && Math.random()<dt*3) A.play('metal_hit',{vol:.15,rate:.5+Math.random()*.2,dur:.3}); if (main && Math.random()<dt*1.2) A.play('groan_s',{vol:.4,rate:1.05}); if (m.fake && r<.5 && !m.faked){ m.faked=true; fakeMate(m); return; } }
+  if (t==='mate' && m.hum){ if (m.faked) return; if (main && Math.random()<dt*1.2) A.play('groan_s',{vol:.4,rate:1.05}); if (m.fake && r<.5 && !m.faked){ m.faked=true; mateHumanFake(m); return; } }
+  else if (t==='mate'){ if (m.faked) return; const lift=(1-r); m.mate.userData.piv.rotation.x=-lift*.95+Math.sin(G.t*30)*.01*(r<1?1:0); if (main && Math.random()<dt*3) A.play('metal_hit',{vol:.15,rate:.5+Math.random()*.2,dur:.3}); if (main && Math.random()<dt*1.2) A.play('groan_s',{vol:.4,rate:1.05}); if (m.fake && r<.5 && !m.faked){ m.faked=true; fakeMate(m); return; } }
   if (t==='bag' && main && Math.random()<dt*4) A.play('drag',{vol:.3,dur:.4});
   // suoni e particelle per attrezzo
   if (main && !isHand(m)){ G.scrubSnd=(G.scrubSnd||0)-dt; if (G.scrubSnd<=0){ const k=curTool(); G.scrubSnd=k==='vac'?.5:k==='spray'?.22:.3;
@@ -2983,7 +2987,7 @@ function lockerReward(m){
     const jk=new THREE.Mesh(organic(new THREE.CylinderGeometry(.13,.16,.55,12,4),.01,20,m.x), SMAT(0x3a3f2e,.95)); jk.scale.z=.4; jk.position.set(.05,1.15,-.12); m.lk.add(jk); }
   if (n>=3 && r<.2){ // dentro c'è qualcuno
     A.play('bodyfall',{vol:.9}); A.play('stinger2',{vol:.7}); scare(1); G.flash=.3; lensBlood(4,true);
-    const body=new THREE.Mesh(remainsGeo(mulberry32(9),SECT[S.sector].exp), fleshMat); body.position.set(m.x,0,m.z+.4); L.group.add(body); toast('Nell\'armadietto c\'era il suo proprietario.','red',3400); return; }
+    const hb=humOK()?makeHuman(Math.random()<.5?'worker':'clerk',{ pale:true }):null; if (hb){ const ry=m.g.rotation.y; hb.g.position.set(m.x+Math.sin(ry)*.1,0,m.z+Math.cos(ry)*.1); hb.g.rotation.y=ry; L.group.add(hb.g); hb.play('fall',{ once:true, speed:1.2 }); } else { const body=new THREE.Mesh(remainsGeo(mulberry32(9),SECT[S.sector].exp), fleshMat); body.position.set(m.x,0,m.z+.4); L.group.add(body); } toast('Nell\'armadietto c\'era il suo proprietario.','red',3400); return; }
   if (r<.45 && (S.tapes||[]).length<TAPES.length){ const got=S.tapes||(S.tapes=[]); const i=TAPES.findIndex((_,k)=>!got.includes(k)); if (i>=0){ const cs=new THREE.Group(); const b=new THREE.Mesh(new THREE.BoxGeometry(.1,.064,.016), SMAT(0x1d1d1f,.4)); cs.add(b); const lb=new THREE.Mesh(new THREE.PlaneGeometry(.08,.02), SMAT(0xd8d0b8,.8)); lb.position.set(0,.015,.0085); cs.add(lb); cs.rotation.set(-.3,0,.2); lockerShow(m,cs,.94); got.push(i); save(); A.tapeStart(); toast(`<b>NASTRO TROVATO</b><br>${TAPES[i][0]}`,'item',3800); checkMsgs(); checkAch(); return; } }
   const avail=ITEMS.map((_,i)=>i).filter(i=>ITEMS[i].s<=S.sector && !S.items.includes(i));
   if (r<.7 && avail.length){ const it=pick(avail); const o=itemModel(it); o.g.scale.setScalar(o.doc?.5:1.4); lockerShow(m,o.g,o.doc?.95:.98); foundItem(it); return; }
@@ -2994,7 +2998,7 @@ const MATE_LINES=['Grazie… non andare nel corridoio a sinistra. C\'è qualcosa
 function mateDone(m){
   const v=Math.round(60*SECT[S.sector].mult*payMult()); G.pend+=v; popup('+₡'+fmt(v));
   hsub(`<b>COLLEGA:</b> ${pick(MATE_LINES).replace('{n}',String(30+Math.floor(Math.random()*16)))}`,6); A.play('groan',{vol:.4});
-  m.helped=true; m.crawl=0; setTimeout(()=>A.play('drag',{vol:.5,dur:2.5}),900); S.stats.helped=(S.stats.helped||0)+1; checkAch();
+  m.helped=true; if (m.hum) mateHumanDone(m); else m.crawl=0; setTimeout(()=>A.play('drag',{vol:.5,dur:2.5}),900); S.stats.helped=(S.stats.helped||0)+1; checkAch();
 }
 function fakeMate(m){
   // sotto non c'è nessuno: solo la testa e il braccio
@@ -3012,7 +3016,7 @@ function updTasks(dt){
     if (m.type==='acid'){ if (Math.random()<dt*3) emit(m.x+rnd(-m.r*.6,m.r*.6),.03,m.z+rnd(-m.r*.6,m.r*.6),0,rnd(.2,.5),0,rnd(.4,.9),.6,1,.2);
       if (Math.hypot(m.x-P.x,m.z-P.z)<m.r*.8){ G.stam=Math.max(0,G.stam-dt*1.2); if (!G.acidT || G.t-G.acidT>1.2){ G.acidT=G.t; A.play('slime',{vol:.25,rate:2}); vib([20]); } } }
     if (m.type==='flood' && Math.hypot(m.x-P.x,m.z-P.z)<m.r*.9) G.inFlood=true;
-    if (m.type==='mate'){ m.groanT-=dt; if (m.groanT<=0){ m.groanT=rnd(5,9); A.playAt(m.fake?'whisper2':'groan_s',m.x,.6,m.z,{vol:.7}); } }
+    if (m.type==='mate'){ m.groanT-=dt; if (m.groanT<=0){ m.groanT=rnd(5,9); const hp=m.hum?m.hum.g.position:m; A.playAt(m.fake?'whisper2':'groan_s',hp.x,.4,hp.z,{vol:.7}); } }
   }
   updCarry(dt); updUrgent(dt); updMates(dt);
 }
@@ -3333,7 +3337,8 @@ function buildRoomLocker(g){
 }
 // ================= MANI PER I LAVORI A MANO =================
 function updHandVM(dt){
-  const tg=G.target, on=G.state==='shift' && G.cleaning && tg && isHand(tg) && !tg.done;
+  if (G.grabT>0) G.grabT-=dt; const grab=G.grabT>0 && G.state==='shift';
+  const tg=grab?{type:'grab'}:G.target, on=grab || (G.state==='shift' && G.cleaning && tg && isHand(tg) && !tg.done);
   if (!G.handVM){ if (!on) return; G.handVM=new THREE.Group(); camera.add(G.handVM); G.handVM.userData.h=[];
     [['l',-1],['r',1]].forEach(([sd,s])=>{ const h=makeHand(sd, rubberMat()); if (!h) return; const gg=new THREE.Group(); G.handVM.add(gg); gg.add(h.root); placeHand(h,new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.35,-1),new THREE.Vector3(0,1,-.3)); poseHand(h,RELAX,.25,.15); G.handVM.userData.h.push({ gg, h, s }); }); }
   const vm=G.handVM; G.handK2=lerp(G.handK2||0,on?1:0,Math.min(1,dt*7)); vm.visible=G.handK2>.02; if (!vm.visible) return;
@@ -3342,14 +3347,111 @@ function updHandVM(dt){
     if (type==='mate'){ const sh=Math.sin(t*31)*.006; x=e.s*.16; y=-.46+.3*k+sh+.04*Math.sin(t*1.5); z=-.42; rx=.6; } // sollevi il mobile, con fatica
     else if (type==='chair'||type==='bag'){ x=e.s*.17; y=-.48+.24*k+Math.sin(t*3)*.01; z=-.4; rx=-.2; }
     else if (type==='lamp'){ x=e.s*.09; y=-.2+.32*k; z=-.4; rx=.9; }
+    else if (type==='grab'){ const u=1-G.grabT/2.6, r=Math.sin(Math.min(1,u*1.6)*PI); if (e.s<0){ y=-1; } else { const h2=Math.min(1,Math.max(0,(u-.45)*3)); x=lerp(.1,.2,h2); y=lerp(-.5+.22*k-r*.08,-.27,h2); z=lerp(-.38-r*.2,-.42,h2); rx=lerp(-.5-r*.4,.5,h2); } }
     else if (type==='locker'){ x=e.s*.06+.03; y=-.36+.18*k+Math.sin(t*9+e.s)*.008; z=-.36; }
     else { const r=Math.max(0,Math.sin(t*4+e.s*1.5)); x=e.s*.12; y=-.48+.2*k-r*.04; z=-.4-r*.08; rx=-.3; }
-    e.gg.position.set(x,y,z); e.gg.rotation.set(rx,0,0); }
+    e.gg.position.set(x,y+.1,z); e.gg.rotation.set(rx,0,type==='locker'?Math.sin(t*5)*.5*e.s:0);
+    // dita: presa, pizzico, spinta a mano aperta
+    let c=.3; if (type==='chair'||type==='bag') c=.25+.75*k; else if (type==='paper') c=.2+.7*Math.max(0,Math.sin(t*4+e.s*1.5)); else if (type==='lamp') c=.65; else if (type==='locker') c=.8; else if (type==='mate') c=m2c(t); else if (type==='grab') c=.15+.85*Math.min(1,Math.max(0,(1-G.grabT/2.6-.3)*3)); 
+    poseHand(e.h, curlPose(c), .2, .1); }
 }
+function m2c(t){ return .55+.35*Math.max(0,Math.sin(t*2)); }
+function curlPose(c){ return { thumb:[c*.55,c*.6], index:[c,c*1.15,c*.7], middle:[c*1.05,c*1.2,c*.75], ring:[c*1.1,c*1.25,c*.8], pinky:[c*1.15,c*1.3,c*.85] }; }
+// cornetta del telefono: la porti all'orecchio mentre ascolti
+function updPhoneVM(dt){
+  const on=(G.phoneT||0)>0; if (on) G.phoneT-=dt; if (!G.phoneVM){ if (!on) return; const g=new THREE.Group(); camera.add(g); G.phoneVM=g;
+    const mat=new THREE.MeshStandardMaterial({ color:0x1d1f22, roughness:.35 }); const bar=new THREE.Mesh(new THREE.CapsuleGeometry(.022,.15,4,10),mat); bar.rotation.z=PI/2; g.add(bar);
+    [-1,1].forEach(s=>{ const cup=new THREE.Mesh(new THREE.CylinderGeometry(.034,.03,.04,14),mat); cup.position.set(s*.09,-.02,0); g.add(cup); });
+    gloveOn(g,0,0,.0,.0); }
+  const g=G.phoneVM, k=G.phoneK=lerp(G.phoneK||0,on?1:0,Math.min(1,dt*(on?5:7))); g.visible=k>.02; if (!g.visible) return;
+  g.position.set(lerp(.32,.17,k), lerp(-.55,-.04,k), lerp(-.45,-.16,k)); g.rotation.set(-.2, lerp(.2,-1.25,k), lerp(.6,-1.35,k)); if (on) G.vmHide=true; else if (G.phoneWas && !G.ract) G.vmHide=false; G.phoneWas=on;
+}
+
+// ================= UMANI VERI (MakeHuman CC0 + motion capture CMU) =================
+const HUM={ list:[], src:{} };
+const HUM_MOVE={ crawl:1, hurtwalk:1, limp:1, zombie:1, sweep:1, look:1 };
+function loadHumans(){
+  const ld=new GLTFLoader();
+  return Promise.all(['worker','clerk'].map(k=>new Promise(r=>ld.load(`models/humans/${k}.json`,g=>{ HUM.src[k]=prepHuman(g); r(); },undefined,()=>r()))));
+}
+function prepHuman(g){
+  const clips={};
+  for (const c of g.animations){
+    const nm=c.name.replace(/\.\d+$/,''), cl=c.clone(); cl.name=nm;
+    // il movimento in avanti lo gestisce il gioco: tolgo lo spostamento orizzontale dei fianchi nei cicli
+    const pt=cl.tracks.find(t=>/Hips\.position$/.test(t.name));
+    if (pt){ const v=pt.values, n=v.length/3, x0=v[0], z0=v[2];
+      const dx=v[(n-1)*3]-x0, dz=v[(n-1)*3+2]-z0; cl.userData={ speed:Math.hypot(dx,dz)/Math.max(.1,cl.duration) };
+      for (let i=0;i<n;i++){ if (HUM_MOVE[nm]){ v[i*3]=0; v[i*3+2]=0; } else { v[i*3]-=x0; v[i*3+2]-=z0; } } }
+    clips[nm]=cl;
+  }
+  g.scene.traverse(o=>{ if (o.isMesh){ o.userData.noLM=true; o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false; if (o.material){ const ms=Array.isArray(o.material)?o.material:[o.material]; const thin=/hair|short|bob|pony|long|brow|lash/i.test(o.name); ms.forEach(m=>{ if (m.map) m.map.anisotropy=4; m.roughness=Math.max(.45,m.roughness??.8); m.opacity=1; m.transparent=false; m.alphaTest=thin?.35:0; m.depthWrite=true; }); } } });
+  return { scene:g.scene, clips };
+}
+const humOK=()=>!!(HUM.src.worker||HUM.src.clerk);
+function makeHuman(kind, opt={}){
+  const s=HUM.src[kind]||HUM.src.worker||HUM.src.clerk; if (!s) return null;
+  const g=SkeletonUtils.clone(s.scene); const mixer=new THREE.AnimationMixer(g);
+  g.traverse(o=>{ if (o.isMesh){ o.frustumCulled=false; if (opt.ghost){ o.material=(Array.isArray(o.material)?o.material[0]:o.material).clone(); o.material.transparent=true; o.material.opacity=.55; o.material.depthWrite=false; o.material.emissive=new THREE.Color(.25,.3,.35); o.material.color.multiplyScalar(.6); } if (opt.pale){ o.material=(Array.isArray(o.material)?o.material[0]:o.material).clone(); o.material.color.lerp(new THREE.Color(.8,.82,.86),.45); } } });
+  const h={ g, mixer, act:null, name:'', clips:s.clips, alive:true,
+    play(name, o={}){ const c=this.clips[name]; if (!c) return null; const a=mixer.clipAction(c); a.reset(); a.setLoop(o.once?THREE.LoopOnce:THREE.LoopRepeat); a.clampWhenFinished=!!o.once; a.timeScale=o.speed??1; if (o.at!==undefined) a.time=o.at*c.duration;
+      if (this.act && this.act!==a) this.act.crossFadeTo(a, o.fade??.35, false); a.play(); this.act=a; this.name=name; return a; },
+    speed(){ const c=this.clips[this.name]; return c&&c.userData&&c.userData.speed ? c.userData.speed*(this.act?this.act.timeScale:1) : 0; },
+    remove(){ this.alive=false; mixer.stopAllAction(); g.parent&&g.parent.remove(g); } };
+  HUM.list.push(h); return h;
+}
+function updHumans(dt){ for (const h of HUM.list) if (h.alive) h.mixer.update(dt); HUM.list=HUM.list.filter(h=>h.alive); }
+function humanFacing(h, x, z){ h.g.rotation.y=Math.atan2(x-h.g.position.x, z-h.g.position.z); }
+function moveHuman(h, tx, tz, dt, k=1){ const p=h.g.position, d=Math.hypot(tx-p.x,tz-p.z); if (d<.05) return d; const sp=Math.min(d, h.speed()*k*dt); const yaw=Math.atan2(tx-p.x,tz-p.z); let dy=yaw-h.g.rotation.y; while(dy>PI) dy-=2*PI; while(dy<-PI) dy+=2*PI; h.g.rotation.y+=dy*Math.min(1,dt*4);
+  p.x+=Math.sin(h.g.rotation.y)*sp; p.z+=Math.cos(h.g.rotation.y)*sp; if (L.col){ const [cx,cz]=collideList(p.x,p.z,.25,L.col); p.x=cx; p.z=cz; } return d; }
+// --- collega ferito vero ---
+function mateHumanSetup(m){
+  const h=makeHuman(Math.random()<.6?'worker':'clerk'); if (!h) return false;
+  m.hum=h; h.g.position.set(m.x,0,m.z); h.g.rotation.y=Math.random()*6.28; m.g.add(new THREE.Object3D()); L.group.add(h.g);
+  h.play('crawl',{ speed:.32, at:Math.random() });
+  let hl=null; h.g.traverse(o=>{ if (!hl && o.isMesh && o.material && o.material.emissive) hl=o; }); m.hl=hl||m.hl;
+  const bl=texDecal(wTex('mbl',(c)=>{ c.filter='blur(3px)'; wBlob(c,128,128,95,'rgba(90,4,2,.88)'); }),1.6,1.2,{ rough:.06 }); bl.position.set(m.x,.006,m.z); L.group.add(bl); m.blood=bl;
+  return true;
+}
+function mateHumanUpd(m, dt){
+  const h=m.hum; if (!h || !h.alive) return; const p=h.g.position, d=Math.hypot(P.x-p.x,P.z-p.z);
+  if (m.phase==='leave'){ m.lt-=dt; if (h.name==='getup' && h.act && !h.act.isRunning()){ h.play('hurtwalk',{ speed:.85 }); }
+    if (h.name==='hurtwalk'){ moveHuman(h, m.dest[0], m.dest[1], dt, 1); }
+    if (m.lt<=0){ const v=_wv3.set(p.x,1,p.z).project(camera); if (Math.abs(v.x)>1.1 || v.z>1 || d>9 || m.lt<-6){ h.remove(); } } return; }
+  if (m.phase==='fake'){ if (h.name==='getup' && h.act && !h.act.isRunning()){ h.play('zombie',{ speed:1.9 }); A.play('screech1',{vol:.7}); }
+    if (h.name==='zombie'){ moveHuman(h, P.x, P.z, dt, 2.2); const d2=Math.hypot(P.x-p.x,P.z-p.z); m.st=(d2>(m.pd??99)-dt*.3)?(m.st||0)+dt:0; m.pd=d2; if (m.st>1.2){ p.x=P.x-Math.sin(P.yaw)*.9; p.z=P.z-Math.cos(P.yaw)*.9; humanFacing(h,P.x,P.z); R.flick=.3; } if (d2<1.1){ h.remove(); scare(1,'stinger'); G.flash=.35; lensBlood(3,true); m.done=true; toast('Non era un collega.','red',2600); } } return; }
+  if (!m.done && G.target!==m){ if (d<6 && d>1.5){ humanFacing(h,P.x,P.z); moveHuman(h,P.x,P.z,dt,.25); } }
+  if (G.target===m && G.cleaning){ h.act && (h.act.timeScale=.08); } else if (h.act && h.name==='crawl') h.act.timeScale=.32;
+}
+function mateHumanDone(m){
+  const h=m.hum; if (!h) return; m.phase='leave'; m.lt=6; humanFacing(h,P.x+(Math.random()-.5),P.z+(Math.random()-.5));
+  h.play('getup',{ once:true, speed:1.5, fade:.5 }); let dest=null; for (let k=0;k<30;k++){ const a=Math.random()*6.28, r=6+Math.random()*4, x=h.g.position.x+Math.cos(a)*r, z=h.g.position.z+Math.sin(a)*r; if (inMap(x,z) && reachable(x,z) && los(h.g.position.x,h.g.position.z,x,z)){ dest=[x,z]; break; } } m.dest=dest||[h.g.position.x,h.g.position.z-5];
+}
+function mateHumanFake(m){ const h=m.hum; if (!h) return false; m.phase='fake'; humanFacing(h,P.x,P.z); h.play('getup',{ once:true, speed:2.4, fade:.2 }); A.play('crunch2',{vol:.6,rate:1.4}); A.play('ghost',{vol:.6}); return true; }
+// --- apparizione: una persona in fondo al corridoio ---
+let FIGH=null;
+function apparitionHuman(x,z){
+  if (!humOK()) return false; if (!FIGH){ FIGH=makeHuman(Math.random()<.5?'clerk':'worker',{ pale:true }); scene.add(FIGH.g); }
+  FIGH.g.visible=true; FIGH.g.position.set(x,0,z); humanFacing(FIGH,P.x,P.z); FIGH.mode=night()>=3&&Math.random()<.5?'zombie':'look'; FIGH.play(FIGH.mode,{ speed:FIGH.mode==='zombie'?.6:.5 }); return true;
+}
+// --- il vecchio addetto che spazza, di notte ---
+let SWEEP=null;
+function sweeperEvent(){
+  if (!humOK()) return false; const fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
+  for (const d of [9,8,7,10]) for (const da of [.4,-.4,.7,-.7]){ const c=Math.cos(da), s=Math.sin(da), dx=fx*c-fz*s, dz=fx*s+fz*c, x=P.x+dx*d, z=P.z+dz*d;
+    if (!inMap(x,z) || !circleFree(x,z,.5) || !los(P.x,P.z,x,z)) continue;
+    if (!SWEEP){ SWEEP=makeHuman('worker',{ ghost:true }); scene.add(SWEEP.g); }
+    SWEEP.g.visible=true; SWEEP.g.position.set(x,0,z); SWEEP.g.rotation.y=Math.random()*6.28; SWEEP.play('sweep',{ speed:.9 }); SWEEP.t=7; A.playAt('mop',x,.2,z,{vol:.5,dur:2}); return true; }
+  return false;
+}
+function updSweeper(dt){ if (!SWEEP || !SWEEP.g.visible) return; SWEEP.t-=dt; const p=SWEEP.g.position, d=Math.hypot(P.x-p.x,P.z-p.z);
+  if (Math.random()<dt*.8) A.playAt('mop',p.x,.2,p.z,{vol:.35,dur:.8});
+  const lit=lv('light')>0 && inFlash(p.x,1.2,p.z) && d<9;
+  if (SWEEP.t<=0 || d<4.5 || (lit && SWEEP.t<5.5)){ SWEEP.g.visible=false; R.flick=.3; A.play('whisper1',{vol:.5}); if (d<4.5||lit){ egg('sweeper'); DIR.fear=Math.max(DIR.fear,.6); } } }
 
 // ================= SCOPERTE: scritte, apparizioni, easter egg, finali =================
 const WRITS=['NON SEI IL PRIMO','CONTA I CARTELLINI','LEI NON MANGIA. PULISCE.','NON APRIRE LA PORTA','#{emp} TOCCA A TE','IL SUPERVISORE NON ESISTE','GIÀ TIMBRATO','SIAMO ANCORA QUI','SOTTO IL PAVIMENTO RESPIRA','ASCOLTA I NASTRI','SETTE OCCHI','TORNA PRIMA DELLO ZERO','CI HA RICONOSCIUTI','QUESTA NON È VERNICE'];
-const EGGS={ cctv:'Ti osservano', poster:'Il volantino', knock:'Qualcuno risponde', dead:'Cartellini cessati', ora:'Ora morta', xmas:'Festa annullata', self:'Chiamata da te stesso', resign:'Dimissioni', apparition:'Il collega', head:'Non guardarlo negli occhi', clock:'Diagnostica' };
+const EGGS={ cctv:'Ti osservano', poster:'Il volantino', knock:'Qualcuno risponde', dead:'Cartellini cessati', ora:'Ora morta', xmas:'Festa annullata', self:'Chiamata da te stesso', resign:'Dimissioni', apparition:'Il collega', head:'Non guardarlo negli occhi', clock:'Diagnostica', sweeper:'Il turno di notte' };
 const ENDINGS={ promo:'Promozione', vero:'Riconoscimento', dimissioni:'Dimissioni' };
 function egg(id){ const e=S.eggs||(S.eggs=[]); if (e.includes(id)) return; e.push(id); save(); setTimeout(()=>{ toast(`<b>SCOPERTA</b><br>${EGGS[id]} · ${e.length}/${Object.keys(EGGS).length}`,'item',3200); A.itemSting(); checkAch(); },600); }
 function writTex(text){
@@ -3386,10 +3488,14 @@ function apparition(){
   if (inRoom()) return false;
   const fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
   for (const d of [11,9.5,8,7,6.5]) for (const da of [0,.25,-.25,.5,-.5,PI]){ const ca=Math.cos(da), sa=Math.sin(da), dx=fx*ca-fz*sa, dz=fx*sa+fz*ca; const x=P.x+dx*d, z=P.z+dz*d; if (!inMap(x,z) || !circleFree(x,z,.4) || !los(P.x,P.z,x,z)) continue; if (da===PI && night()<4) continue;
+    if (apparitionHuman(x,z)){ FIG.visible=false; G.fig=3.2; A.playAt('whisper1',x,1.6,z,{vol:.8}); return true; }
     FIG.position.set(x,0,z); FIG.rotation.y=Math.atan2(P.x-x,P.z-z); FIG.visible=true; G.fig=2.8; A.playAt('whisper1',x,1.6,z,{vol:.8}); return true; }
   return false;
 }
 function updFig(dt){
+  if (FIGH && FIGH.g.visible){ G.fig-=dt; const p=FIGH.g.position, d=Math.hypot(p.x-P.x,p.z-P.z); if (FIGH.mode==='zombie') moveHuman(FIGH,P.x,P.z,dt,.6); else humanFacing(FIGH,P.x,P.z);
+    const lit=lv('light')>0 && inFlash(p.x,1.4,p.z) && d<11;
+    if (G.fig<=0 || d<4.5 || (lit && G.fig<2.4)){ FIGH.g.visible=false; R.flick=.35; A.play('ghost',{vol:.7}); if (lit || d<4.5){ egg('apparition'); DIR.fear=Math.max(DIR.fear,.8); G.shake=Math.max(G.shake,.05); } } return; }
   if (!FIG || !FIG.visible) return; G.fig-=dt; const d=Math.hypot(FIG.position.x-P.x,FIG.position.z-P.z);
   FIG.rotation.y=Math.atan2(P.x-FIG.position.x,P.z-FIG.position.z);
   const lit=lv('light')>0 && inFlash(FIG.position.x,1.4,FIG.position.z) && d<11;
@@ -3496,7 +3602,7 @@ function update(dt){
       updEvents(dt); dirUpd(dt);
       if (ex>=2 && G.time>15){ G.glimpseCd-=dt; if (G.glimpseCd<=0 && G.glimpse<=0){ G.glimpseCd=rnd(22,45)/(1+(ex-2)*.25); if (tryGlimpse()) A.breathAt(BEAST.g.position.x,BEAST.g.position.z,2.5); } }
       if (G.glimpse>0){ G.glimpse-=dt; animBeast(dt,false); faceBeast(); if (G.glimpse<=0 || Math.hypot(BEAST.g.position.x-P.x,BEAST.g.position.z-P.z)<6.5){ BEAST.g.visible=false; G.glimpse=0; R.flick=.3; } }
-      updTasks(dt); updBait(dt); updCams(dt);
+      updTasks(dt); updBait(dt); updCams(dt); updSweeper(dt);
       // pulizia
       G.target=findTarget();
       const wantClean=IN.clean||IN.mclean||IN.keys.KeyE||IN.keys.Space;
@@ -3531,7 +3637,7 @@ function update(dt){
     G.expo=lerp(G.expo||1, clamp((nd-.15)/2.8,.12,1), Math.min(1,dt*6)); }
   if (DIR.flashOff>0) fl=0;
   G.vmcT=(G.vmcT||0)-dt; if (G.vmcT<=0){ G.vmcT=.5; vmClampTree(camera); vmLayers(); applyOutfit(); if (G.state!=='room' && G.radio){ G.radio=0; if (RL.radioLed) RL.radioLed.material.color.setHex(0x331100); } if (L.group) lmTree(L.group); lmTree(BEAST.g); }
-  lmUpd(dt); updRoomLife(dt);
+  lmUpd(dt); updRoomLife(dt); updHumans(dt);
   { // la torcia contro un muro vicino non deve bruciare l'immagine: si attenua con la distanza dall'ostacolo davanti
     const fx=-Math.sin(P.yaw)*Math.cos(P.pitch), fz=-Math.cos(P.yaw)*Math.cos(P.pitch), fy=Math.sin(P.pitch); let d=2.2;
     if (fy<-.75) d=Math.min(d,1.6/(-fy)); else for (let t=.15;t<2.2;t+=.1){ const x=P.x+fx*t, z=P.z+fz*t; let hit=false; for (const lst of [L.group&&L.group.visible?L.col:null, R.col]){ if (!lst) continue; for (const b of lst){ if (x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){ hit=true; break; } } if (hit) break; } if (hit){ d=t; break; } }
@@ -3572,8 +3678,8 @@ function update(dt){
   if (G.state==='terminal'){ termEl.classList.toggle('on', SEAT.k>.92 && !INS.g); if (SEAT.k>.5) fitTerm(); }
   DIR.fovKick*=Math.exp(-dt*4); const fovT=lerp(G.baseFov+(G.running?7:0)+G.danger*5-DIR.fovKick, 40, ease(SEAT.k)); if (Math.abs(camera.fov-fovT)>.05){ camera.fov=lerp(camera.fov,fovT,Math.min(1,dt*5)); camera.updateProjectionMatrix(); }
   // attrezzo
-  VM.visible = ['room','shift','closing','after','prep'].includes(G.state) && SEAT.k<.05 && !G.vmHide;
-  updHandVM(dt); tintToolDirt();
+  VM.visible = ['room','shift','closing','after','prep'].includes(G.state) && SEAT.k<.05 && !G.vmHide && !(G.grabT>.15);
+  updHandVM(dt); updPhoneVM(dt); tintToolDirt();
   if (vmTool && vmTool.userData.kind){ G.vmC=lerp(G.vmC,G.cleaning?1:0,dt*10); animKit(dt,G.vmC); }
   else if (vmTool){ const b=vmTool.userData.base, r0=vmTool.userData.rot; G.vmC=lerp(G.vmC,G.cleaning&&!(G.target&&isHand(G.target))?1:0,dt*10); const c=G.vmC, w=G.t*14; G.handK=lerp(G.handK||0,G.cleaning&&G.target&&isHand(G.target)?1:0,Math.min(1,dt*8)); const dn=G.handK*.28+(G.swapT>0?G.swapT:0);
     vmTool.position.set(b[0]+Math.sin(G.step*PI)*.014*G.moveAmt+Math.cos(w)*.04*c, b[1]+Math.abs(Math.cos(G.step*PI))*.012*G.moveAmt+c*.04-dn, b[2]+Math.sin(w)*.07*c);
@@ -3622,7 +3728,7 @@ function boot(){
   const msg=$('#bootMsg'), btn=$('#bootBtn');
   msg.textContent='Preparazione degli uffici…';
   setTimeout(async ()=>{
-    await loadAssets(); await loadProps();
+    await loadAssets(); await loadProps(); await loadHumans();
     grimeTex=texGrime(256);
     furnMat=new THREE.MeshLambertMaterial({ vertexColors:true, map:grimeTex });
     fleshMat=new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.24, metalness:0, envMapIntensity:.9 });

@@ -94,7 +94,7 @@ export const ACH = [
   { id:'wr5',  n:'Leggere i muri', d:'Trova 5 scritte sui muri.', c:s=>(s.writs||[]).length>=5 },
   { id:'wrA',  n:'Vernice rossa', d:'Trova tutte le scritte sui muri.', c:s=>(s.writs||[]).length>=14 },
   { id:'eg3',  n:'Occhio attento', d:'Fai 3 scoperte nascoste.', c:s=>(s.eggs||[]).length>=3 },
-  { id:'egA',  n:'Niente ti sfugge', d:'Fai tutte le scoperte nascoste.', c:s=>(s.eggs||[]).length>=11 },
+  { id:'egA',  n:'Niente ti sfugge', d:'Fai tutte le scoperte nascoste.', c:s=>(s.eggs||[]).length>=12 },
   { id:'eTrue',n:'Riconoscimento', d:'Vedi il finale vero.', c:s=>(s.endings||[]).includes('vero') },
   { id:'eRes', n:'Lettera di dimissioni', d:'Licenziati a modo tuo.', c:s=>(s.endings||[]).includes('dimissioni') },
   { id:'eAll', n:'Fine del contratto', d:'Vedi tutti i finali.', c:s=>(s.endings||[]).length>=3 },

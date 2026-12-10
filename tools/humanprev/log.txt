@@ -1,0 +1,41 @@
+mpfb module bl_ext.user_default.mpfb
+user data /home/runner/.config/blender/4.2/extensions/.user/user_default/mpfb/data
+user data dirs ['clothes', 'eyebrows', 'eyelashes', 'eyes', 'hair', 'packs', 'proxymeshes', 'skins', 'teeth', 'tongue']
+skins ['young_asian_male.mhmat', 'old_african_male.mhmat', 'young_african_female.mhmat', 'young_caucasian_female.mhmat', 'middleage_caucasian_male.mhmat', 'old_caucasian_female.mhmat', 'middleage_african_female.mhmat', 'young_caucasian_male.mhmat', 'middleage_asian_female.mhmat', 'young_asian_female.mhmat', 'old_caucasian_male.mhmat', 'young_caucasian_female_special_suit.mhmat', 'toon01.mhmat', 'middleage_african_male.mhmat', 'young_caucasian_male_special_suit.mhmat', 'old_asian_male.mhmat', 'old_african_female.mhmat', 'middleage_caucasian_female.mhmat', 'old_asian_female.mhmat', 'young_caucasian_male2.mhmat', 'middleage_asian_male.mhmat', 'young_caucasian_female2.mhmat', 'young_african_male.mhmat']
+clothes ['female_casualsuit02.mhclo', 'male_casualsuit06.mhclo', 'male_elegantsuit01.mhclo', 'fedora01.mhclo', 'male_casualsuit01.mhclo', 'female_casualsuit01.mhclo', 'male_casualsuit02.mhclo', 'male_casualsuit05.mhclo', 'male_worksuit01.mhclo', 'fedora_cocked.mhclo', 'female_sportsuit01.mhclo', 'male_casualsuit04.mhclo', 'male_casualsuit03.mhclo', 'shoes01.mhclo', 'female_elegantsuit01.mhclo', 'shoes02.mhclo', 'shoes04.mhclo', 'shoes03.mhclo', 'shoes05.mhclo', 'shoes06.mhclo']
+proxymeshes ['male_generic.proxy', 'proxy741.proxy', 'female1605.proxy', 'female_generic.proxy', 'female_muscle_13442.proxy', 'male1591.proxy', 'male_muscle_13290.proxy']
+hair ['bob01.mhclo', 'ponytail01.mhclo', 'afro01.mhclo', 'short02.mhclo', 'braid01.mhclo', 'long01.mhclo', 'short01.mhclo', 'short04.mhclo', 'short03.mhclo', 'bob02.mhclo']
+eyebrows ['eyebrow007.mhclo', 'eyebrow005.mhclo', 'eyebrow010.mhclo', 'eyebrow001.mhclo', 'eyebrow002.mhclo', 'eyebrow004.mhclo', 'eyebrow006.mhclo', 'eyebrow008.mhclo', 'eyebrow011.mhclo', 'eyebrow009.mhclo', 'eyebrow012.mhclo', 'eyebrow003.mhclo']
+eyelashes ['eyelashes02.mhclo', 'eyelashes03.mhclo', 'eyelashes04.mhclo', 'eyelashes01.mhclo']
+eyes ['high-poly.mhclo', 'low-poly.mhclo']
+teeth ['teeth_base.mhclo', 'teeth_shape04.mhclo', 'teeth_shape02.mhclo', 'teeth_shape05.mhclo', 'teeth_shape01.mhclo', 'teeth_shape03.mhclo']
+human_info worker {"skin_mhmat": "middleage_caucasian_male/middleage_caucasian_male.mhmat", "eyes": "low-poly/low-poly.mhclo", "eyebrows": "eyebrow001/eyebrow001.mhclo", "hair": "short02/short02.mhclo", "proxy": "male_generic/male_generic.proxy", "clothes": ["male_worksuit01/male_worksuit01.mhclo", "shoes01/shoes01.mhclo"]}
+objects [('worker', 'ARMATURE'), ('worker.body', 'MESH'), ('worker.eyebrow001', 'MESH'), ('worker.eyelashes01', 'MESH'), ('worker.low-poly', 'MESH'), ('worker.male_worksuit01', 'MESH'), ('worker.shoes01', 'MESH'), ('worker.short02', 'MESH'), ('worker.worker.male_generic', 'MESH')]
+human error worker Traceback (most recent call last):
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 229, in <module>
+    base, rig = make_human(key, P)
+                ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 115, in make_human
+    RS.set_pose_from_dict(rig, pose)
+  File "/home/runner/.config/blender/4.2/extensions/user_default/mpfb/services/rigservice.py", line 1385, in set_pose_from_dict
+    bpy.ops.pose.select_all(action="SELECT")
+  File "/home/runner/work/Residui/Residui/blender/4.2/scripts/modules/bpy/ops.py", line 109, in __call__
+    ret = _op_call(self.idname_py(), kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Operator bpy.ops.pose.select_all.poll() failed, context is incorrect
+
+human_info clerk {"skin_mhmat": "young_caucasian_female/young_caucasian_female.mhmat", "eyes": "low-poly/low-poly.mhclo", "eyebrows": "eyebrow001/eyebrow001.mhclo", "hair": "bob01/bob01.mhclo", "proxy": "female_generic/female_generic.proxy", "clothes": ["female_elegantsuit01/female_elegantsuit01.mhclo", "shoes01/shoes01.mhclo"]}
+objects [('clerk', 'ARMATURE'), ('clerk.bob01', 'MESH'), ('clerk.body', 'MESH'), ('clerk.clerk.female_generic', 'MESH'), ('clerk.eyebrow001', 'MESH'), ('clerk.eyelashes01', 'MESH'), ('clerk.female_elegantsuit01', 'MESH'), ('clerk.low-poly', 'MESH'), ('clerk.shoes01', 'MESH')]
+human error clerk Traceback (most recent call last):
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 229, in <module>
+    base, rig = make_human(key, P)
+                ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 115, in make_human
+    RS.set_pose_from_dict(rig, pose)
+  File "/home/runner/.config/blender/4.2/extensions/user_default/mpfb/services/rigservice.py", line 1385, in set_pose_from_dict
+    bpy.ops.pose.select_all(action="SELECT")
+  File "/home/runner/work/Residui/Residui/blender/4.2/scripts/modules/bpy/ops.py", line 109, in __call__
+    ret = _op_call(self.idname_py(), kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Operator bpy.ops.pose.select_all.poll() failed, context is incorrect
+

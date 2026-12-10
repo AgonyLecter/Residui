@@ -140,9 +140,11 @@ def retarget(rig, clip):
     src.rotation_euler.z += ang
     bpy.context.view_layer.update()
     # scala: altezza dei fianchi
-    hs = (src.matrix_world @ src.data.bones['Hips'].head_local).z
-    ht = (rig.matrix_world @ rig.data.bones['Hips'].head_local).z
-    k = ht / max(1e-4, hs)
+    def hh(o):
+        hip = (o.matrix_world @ o.data.bones['Hips'].head_local).z
+        toe = min((o.matrix_world @ o.data.bones[n].head_local).z for n in ('LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot') if n in o.data.bones)
+        return hip - toe
+    k = hh(rig) / max(1e-4, hh(src))
     src.scale = (src.scale[0] * k,) * 3
     bpy.context.view_layer.update()
     order = [n for n in bone_order(rig) if n in src.pose.bones]
@@ -223,10 +225,21 @@ def export(base, rig, key):
     if not any(o.type == 'MESH' and o.select_get() for o in bpy.data.objects): base.select_set(True)
     log('export', [o.name for o in bpy.data.objects if o.select_get()])
     path = os.path.join(OUT, key + '.json')
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, key + '.gltf'), export_format='GLTF_EMBEDDED', use_selection=True, export_apply=False,
+    tmp = os.path.join(OUT, 'tmp_' + key); os.makedirs(tmp, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(tmp, key + '.gltf'), export_format='GLTF_SEPARATE', use_selection=True, export_apply=False,
                               export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_frame_step=1,
                               export_image_format='JPEG', export_morph=False, export_skins=True, export_yup=True)
-    os.replace(os.path.join(OUT, key + '.gltf'), path)
+    import base64
+    g = json.load(open(os.path.join(tmp, key + '.gltf')))
+    for b in g.get('buffers', []):
+        if 'uri' in b and not b['uri'].startswith('data:'):
+            b['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(open(os.path.join(tmp, b['uri']), 'rb').read()).decode()
+    for im in g.get('images', []):
+        if 'uri' in im and not im['uri'].startswith('data:'):
+            ext = im['uri'].lower().rsplit('.', 1)[-1]; mt = 'image/png' if ext == 'png' else 'image/jpeg'
+            im['uri'] = 'data:' + mt + ';base64,' + base64.b64encode(open(os.path.join(tmp, im['uri']), 'rb').read()).decode()
+    json.dump(g, open(path, 'w'), separators=(',', ':'))
+    shutil.rmtree(tmp, ignore_errors=True)
     log('saved', path, os.path.getsize(path))
 
 for key, P in PRESETS.items():

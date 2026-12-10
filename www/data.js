@@ -18,6 +18,9 @@ export const SECT = [
   { name:'Piano 5 — Vivaio della Direzione', cost:1500000, W:13, H:11, mult:130, messes:34, exp:5, broken:.55,
     th:{ wall:'#4a3b37', floor:'#382c28', floorT:'concrete', wallT:'concrete', ceil:'#3a302c', light:0xff5a44, fog:.11, furn:'cages', wet:true },
     desc:'Accesso riservato alla Direzione. Sopra, c\'è solo l\'ufficio del Presidente.' },
+  { name:'Piano 6 — Ufficio del Presidente', cost:0, W:4, H:3, mult:220, messes:18, exp:5, broken:0, hidden:true,
+    th:{ wall:'#5a4030', floor:'#5c1d18', floorT:'carpet', wallT:'plaster', ceil:'#3a2c24', light:0xffd2a0, fog:.05, furn:'pres' },
+    desc:'Una sola stanza. Un muro di monitor. Una poltrona.' },
 ];
 
 // costo livello l: base * g^l
@@ -39,6 +42,9 @@ export const UPG = [
   { id:'quiet', name:'Suole felpate', desc:'La bestia ti sente meno quando cammini e pulisci', base:14000, g:2.2, max:3, req:3 },
   { id:'vac',   name:'Aspiraliquidi industriale', desc:'Nuovo attrezzo: allagamenti e pozze, velocissimo', base:60000, g:1, max:1, req:4 },
   { id:'cams',  name:'Telecamere portatili', desc:'Piazzale durante il turno (tasto CAM): ti avvisano quando la bestia passa davanti', base:25000, g:2.4, max:3, req:3 },
+  { id:'broom', name:'Scopa e paletta', desc:'Nuovo attrezzo: vetri rotti (a mano ti tagli) e cenere', base:420, g:1, max:1, req:1 },
+  { id:'pole',  name:'Asta telescopica', desc:'Nuovo attrezzo: arriva alle macchie sul soffitto', base:3800, g:1, max:1, req:2 },
+  { id:'polish', name:'Lucidatrice', desc:'Nuovo attrezzo: cancella i segni di artigli sui pavimenti duri', base:26000, g:1, max:1, req:3 },
   { id:'cart',  name:'Carrello portasacchi', desc:'Porti più sacchi alla volta e rallenti meno', base:120000, g:2.5, max:2, req:4 },
 ];
 
@@ -97,7 +103,10 @@ export const ACH = [
   { id:'egA',  n:'Niente ti sfugge', d:'Fai tutte le scoperte nascoste.', c:s=>(s.eggs||[]).length>=12 },
   { id:'eTrue',n:'Riconoscimento', d:'Vedi il finale vero.', c:s=>(s.endings||[]).includes('vero') },
   { id:'eRes', n:'Lettera di dimissioni', d:'Licenziati a modo tuo.', c:s=>(s.endings||[]).includes('dimissioni') },
-  { id:'eAll', n:'Fine del contratto', d:'Vedi tutti i finali.', c:s=>(s.endings||[]).length>=3 },
+  { id:'ePres',n:'La poltrona', d:'Pulisci l\'ufficio del Presidente e siediti.', c:s=>(s.endings||[]).includes('presidente') },
+  { id:'safe1',n:'Scassinatore onesto', d:'Apri la prima cassaforte di piano.', c:s=>(s.safes||[]).length>=1 },
+  { id:'safeA',n:'Tessera completa', d:'Apri tutte e sei le casseforti di piano.', c:s=>(s.safes||[]).length>=6 },
+  { id:'eAll', n:'Fine del contratto', d:'Vedi tutti i finali.', c:s=>(s.endings||[]).length>=4 },
   { id:'it30', n:'Collezionista', d:'Trova 30 oggetti.', c:s=>s.items.length>=30 },
   { id:'it60', n:'Museo dell\'orrore', d:'Trova tutti i 60 oggetti.', c:s=>s.items.length>=60 },
   { id:'rare', n:'Occhio per l\'oro', d:'Trova 3 oggetti rari.', c:s=>s.items.filter(i=>ITEMS[i].r==='rare').length>=3 },
@@ -137,6 +146,13 @@ export const MESS_INFO = {
   bag:     { name:'Sacco di resti', base:30, hp:.6, r:.5, tool:'hand', verb:'AFFERRA', task:true },
   locker:  { name:'Armadietto chiuso', base:8, hp:1.4, r:.5, tool:'hand', verb:'APRI', task:true },
   mate:    { name:'Collega intrappolato', base:5, hp:3.4, r:.7, tool:'hand', verb:'SOLLEVA', task:true },
+  glass:   { name:'Vetri rotti', base:9, hp:2.2, r:.6, verb:'SPAZZA', task:true },
+  ash:     { name:'Cenere', base:13, hp:2.8, r:.75, verb:'RACCOGLI', task:true },
+  ceil:    { name:'Macchia sul soffitto', base:20, hp:2.6, r:.6, verb:'STROFINA', task:true },
+  scuff:   { name:'Segni di artigli', base:17, hp:3.4, r:.85, verb:'LUCIDA', task:true },
+  note:    { name:'Foglietto', base:1, hp:.35, r:.45, tool:'hand', verb:'LEGGI', task:true },
+  safe:    { name:'Cassaforte a muro', base:1, hp:.5, r:.5, tool:'hand', verb:'COMBINAZIONE', task:true },
+  seat:    { name:'La poltrona del Presidente', base:1, hp:1.2, r:.8, tool:'hand', verb:'SIEDITI', task:true },
 };
 
 export const NOISES = ['ventilazione','ventilazione','assestamento strutturale','impianto idraulico','nessuno','ventilazione notturna'];
@@ -213,6 +229,10 @@ Riceverà istruzioni. Nel frattempo, continui a salire.` },
     body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nlei è stato selezionato per una valutazione di avanzamento di carriera.\n\nLa valutazione si svolgerà durante un colloquio serale nel Piano 1, dopo l'orario di lavoro. Non serve portare nulla.\n\nCi pensiamo noi a tutto.` },
   { id:'x31c', gl:true, end:true, when:s=>s.items.filter(i=>i<12).length>=12, from:'██████ (#0031)', subj:'adesso lo sai',
     body:()=>`hai trovato tutto quello che ho nascosto.\n\nnon possiamo ucciderlo. nessuno ci è riuscito. ma mangia solo se qualcuno pulisce: nessun candidato entra in un ufficio sporco.\n\nse il custode non torna, la porta non si apre più.\n\noppure si apre lo stesso. non lo so. io non sono tornato a vedere.` },
+  { id:'safe1', when:s=>(s.safes||[]).length>=1, from:'Sicurezza Meridian', subj:'Cassaforte manomessa',
+    body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nil sistema ha registrato l'apertura di una cassaforte di piano durante il suo turno.\n\nLe casseforti di piano contengono documenti della Direzione e un frammento della tessera d'accesso all'ultimo piano. Il Presidente ha voluto che fossero sei, una per piano, e che le combinazioni fossero scritte da qualche parte negli uffici. "Chi sale deve meritarselo."\n\nNon è prevista alcuna sanzione. È previsto che lei continui.` },
+  { id:'pres6', when:s=>(s.safes||[]).length>=6, from:'Segreteria del Presidente', subj:'Pulizia annuale',
+    body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nla tessera è completa. La pulizia annuale dell'Ufficio del Presidente è fissata per il suo prossimo turno, quando vorrà.\n\nL'ascensore la porterà al Piano 6: il pulsante col sole adesso risponde.\n\nIl Presidente la aspetta da molto tempo. Pulisca bene. Poi si accomodi.` },
   { id:'tape1', when:s=>(s.tapes||[]).length>=1, from:'Archivio Meridian', subj:'Supporti magnetici non autorizzati',
     body:s=>`Gentile Dipendente #${pad(s.emp)},\n\nci risulta che lei abbia prelevato un nastro magnetico dagli uffici.\n\nI nastri sono proprietà aziendale. Ascoltarli non rientra nelle sue mansioni.\n\nLi archivi e dimentichi il contenuto.` },
   { id:'writ', when:s=>(s.writs||[]).length>=2, from:'Manutenzione', subj:'Vandalismo',
@@ -313,3 +333,19 @@ export const ITEMS = [
 ];
 
 export function pad(n){ return String(n).padStart(4,'0'); }
+
+// ===== CASSEFORTI DI PIANO: indizio della combinazione e documento custodito =====
+export const SAFES = [
+  { clue:['BADGE VISITATORE', c=>`Ospite: ██████\nAccompagnato da: Presidenza\nOrario di uscita: — non registrato —\n\n(sul retro, a penna)\nla cassaforte della reception: ${c}`],
+    doc:['VERBALE DI ASSUNZIONE N. 1', `Primo addetto alle pulizie del Palazzo Meridian.\nAssunto dal Presidente in persona, la notte dell'inaugurazione.\n\nNote: il candidato ha chiesto perché l'ufficio di sopra non ha finestre. Il Presidente ha risposto che non gli servono: "da lassù vedo tutto lo stesso".`] },
+  { clue:['CURRICULUM — CANDIDATO', c=>`Esperienze: nessuna.\nDisponibilità: serale.\nNumero di matricola provvisorio: ${c}\n\n(timbro rosso) SELEZIONATO — PIANO 1 — COLLOQUIO SERALE`],
+    doc:['CRITERI DI SELEZIONE', `I candidati vengono scelti tra chi non ha nessuno che li cerchi.\n\nIl colloquio serale non ha domande. Il cliente sceglie da solo.\n\nNota a margine, firmata P.: "chi pulisce dopo non deve sapere. Chi sale abbastanza, lo saprà comunque."`] },
+  { clue:['SCONTRINO CALCOLATRICE', c=>`  4.200,00 +\n 11.800,00 +\n    ███,██ -\n-----------\n   TOTALE ${c}\n\n(scritto sotto) non è un totale. è la cassaforte.`],
+    doc:['BILANCIO RISERVATO', `Voce di spesa principale: "personale di pulizia — sostituzioni".\nSostituzioni nell'anno: 312.\nCosto medio di una sostituzione: zero.\n\nEntrate dal cliente: incalcolabili. Brevetti, contratti, salute del Presidente.\nIl Presidente compie 140 anni a marzo.`] },
+  { clue:['LAVAGNA DEL LABORATORIO', c=>`ESPERIMENTO 7 — innesto\nreazione: POSITIVA\nsoggetto: P.\n\ncodice armadio campioni: ${c}\n(cancellare a fine turno!!)`],
+    doc:['PROGETTO INNESTO', `Il tessuto del cliente si lega a quello umano senza rigetto.\n\nSoggetto P.: innesto completato. Il soggetto non invecchia più. Il soggetto non dorme più. Il soggetto non lascia più l'ultimo piano.\n\nControindicazioni: il cliente ha bisogno di qualcuno che lo nutra. E qualcuno che lo guardi.`] },
+  { clue:['ETICHETTA DI FALDONE', c=>`ARCHIVIO RISERVATO\nScaffale 9 — Fascicoli personale cessato\nda #0001 a #${c}\n\n(a matita) è anche la combinazione. nessuno controlla.`],
+    doc:['FASCICOLO #0001', `Nome: ██████. Primo addetto. Cessato: mai.\n\nIl fascicolo non ha data di fine rapporto. Allegata una sola foto: un uomo in tuta, seduto su una poltrona di pelle, davanti a un muro di monitor.\n\nSul retro: "il contratto si rinnova. sempre con chi pulisce l'ufficio."`] },
+  { clue:['GRAFFI SULLA GABBIA', c=>`Qualcuno, con le unghie, ha inciso dei numeri sul metallo. Sotto i numeri c'è un nome, cancellato.\n\n${c.split('').join(' ')}\n\nE una parola: SOPRA.`],
+    doc:['ULTIMA PAGINA DEL DIARIO DI P.', `Sono stanco. Centoquaranta anni sono tanti anche per lei.\n\nHo bisogno di qualcuno che prenda il mio posto. Qualcuno che abbia pulito ogni piano. Che sappia cosa c'è sotto ogni macchia. Che non sia scappato.\n\nQuando arriverai, l'ufficio sarà sporco. Puliscilo. Poi siediti. Lei ti riconoscerà.`] },
+];

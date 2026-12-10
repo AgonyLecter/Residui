@@ -112,8 +112,13 @@ def make_human(key, P):
     log('objects', [(o.name, o.type) for o in bpy.data.objects])
     # T-pose come posa di riposo (stessa posa di riposo dei BVH CMU)
     pose = json.load(open(os.path.join(LS.get_mpfb_data('poses'), 'cmu_mb_fk', 't-pose.json')))
+    for o in bpy.data.objects: o.select_set(False)
+    bpy.context.view_layer.objects.active = rig; rig.select_set(True)
+    bpy.ops.object.mode_set(mode='POSE')
     RS.set_pose_from_dict(rig, pose)
+    bpy.ops.object.mode_set(mode='OBJECT')
     RS.apply_pose_as_rest_pose(rig)
+    bpy.ops.object.mode_set(mode='OBJECT')
     return base, rig
 
 def retarget(rig, clip):

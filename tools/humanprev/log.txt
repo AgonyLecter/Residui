@@ -11,31 +11,47 @@ eyes ['high-poly.mhclo', 'low-poly.mhclo']
 teeth ['teeth_base.mhclo', 'teeth_shape04.mhclo', 'teeth_shape02.mhclo', 'teeth_shape05.mhclo', 'teeth_shape01.mhclo', 'teeth_shape03.mhclo']
 human_info worker {"skin_mhmat": "middleage_caucasian_male/middleage_caucasian_male.mhmat", "eyes": "low-poly/low-poly.mhclo", "eyebrows": "eyebrow001/eyebrow001.mhclo", "hair": "short02/short02.mhclo", "proxy": "male_generic/male_generic.proxy", "clothes": ["male_worksuit01/male_worksuit01.mhclo", "shoes01/shoes01.mhclo"]}
 objects [('worker', 'ARMATURE'), ('worker.body', 'MESH'), ('worker.eyebrow001', 'MESH'), ('worker.eyelashes01', 'MESH'), ('worker.low-poly', 'MESH'), ('worker.male_worksuit01', 'MESH'), ('worker.shoes01', 'MESH'), ('worker.short02', 'MESH'), ('worker.worker.male_generic', 'MESH')]
+clip crawl frames 350 scale 9244.905
+clip getup frames 225 scale 9244.905
+clip hurtwalk frames 350 scale 9244.905
+clip limp frames 251 scale 9244.905
+clip zombie frames 300 scale 9244.905
+clip sweep frames 600 scale 9244.905
+clip fall frames 175 scale 9244.905
+clip liedown frames 325 scale 9244.905
+clip sit frames 325 scale 9244.905
+clip look frames 128 scale 9244.905
+export ['worker', 'worker.eyebrow001', 'worker.eyelashes01', 'worker.low-poly', 'worker.male_worksuit01', 'worker.shoes01', 'worker.short02', 'worker.worker.male_generic']
 human error worker Traceback (most recent call last):
-  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 229, in <module>
-    base, rig = make_human(key, P)
-                ^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 115, in make_human
-    RS.set_pose_from_dict(rig, pose)
-  File "/home/runner/.config/blender/4.2/extensions/user_default/mpfb/services/rigservice.py", line 1385, in set_pose_from_dict
-    bpy.ops.pose.select_all(action="SELECT")
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 241, in <module>
+    export(base, rig, key)
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 226, in export
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, key + '.gltf'), export_format='GLTF_EMBEDDED', use_selection=True, export_apply=False,
   File "/home/runner/work/Residui/Residui/blender/4.2/scripts/modules/bpy/ops.py", line 109, in __call__
     ret = _op_call(self.idname_py(), kw)
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Operator bpy.ops.pose.select_all.poll() failed, context is incorrect
+TypeError: Converting py args to operator properties: enum "GLTF_EMBEDDED" not found in ('GLB', 'GLTF_SEPARATE')
 
 human_info clerk {"skin_mhmat": "young_caucasian_female/young_caucasian_female.mhmat", "eyes": "low-poly/low-poly.mhclo", "eyebrows": "eyebrow001/eyebrow001.mhclo", "hair": "bob01/bob01.mhclo", "proxy": "female_generic/female_generic.proxy", "clothes": ["female_elegantsuit01/female_elegantsuit01.mhclo", "shoes01/shoes01.mhclo"]}
 objects [('clerk', 'ARMATURE'), ('clerk.bob01', 'MESH'), ('clerk.body', 'MESH'), ('clerk.clerk.female_generic', 'MESH'), ('clerk.eyebrow001', 'MESH'), ('clerk.eyelashes01', 'MESH'), ('clerk.female_elegantsuit01', 'MESH'), ('clerk.low-poly', 'MESH'), ('clerk.shoes01', 'MESH')]
+clip crawl frames 350 scale 8114.76
+clip getup frames 225 scale 8114.76
+clip hurtwalk frames 350 scale 8114.76
+clip limp frames 251 scale 8114.76
+clip zombie frames 300 scale 8114.76
+clip sweep frames 600 scale 8114.76
+clip fall frames 175 scale 8114.76
+clip liedown frames 325 scale 8114.76
+clip sit frames 325 scale 8114.76
+clip look frames 128 scale 8114.76
+export ['clerk', 'clerk.bob01', 'clerk.clerk.female_generic', 'clerk.eyebrow001', 'clerk.eyelashes01', 'clerk.female_elegantsuit01', 'clerk.low-poly', 'clerk.shoes01']
 human error clerk Traceback (most recent call last):
-  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 229, in <module>
-    base, rig = make_human(key, P)
-                ^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 115, in make_human
-    RS.set_pose_from_dict(rig, pose)
-  File "/home/runner/.config/blender/4.2/extensions/user_default/mpfb/services/rigservice.py", line 1385, in set_pose_from_dict
-    bpy.ops.pose.select_all(action="SELECT")
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 241, in <module>
+    export(base, rig, key)
+  File "/home/runner/work/Residui/Residui/tools/gen_humans.py", line 226, in export
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, key + '.gltf'), export_format='GLTF_EMBEDDED', use_selection=True, export_apply=False,
   File "/home/runner/work/Residui/Residui/blender/4.2/scripts/modules/bpy/ops.py", line 109, in __call__
     ret = _op_call(self.idname_py(), kw)
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Operator bpy.ops.pose.select_all.poll() failed, context is incorrect
+TypeError: Converting py args to operator properties: enum "GLTF_EMBEDDED" not found in ('GLB', 'GLTF_SEPARATE')
 

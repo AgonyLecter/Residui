@@ -33,7 +33,7 @@ jobs:
           tar xzf three-0.170.0.tgz
           mkdir -p www/lib/three/build www/lib/three/examples/jsm www/fonts
           cp package/build/three.module.js www/lib/three/build/
-          cp -r package/examples/jsm/postprocessing package/examples/jsm/shaders package/examples/jsm/utils package/examples/jsm/loaders www/lib/three/examples/jsm/
+          cp -r package/examples/jsm/postprocessing package/examples/jsm/shaders package/examples/jsm/utils package/examples/jsm/loaders package/examples/jsm/objects www/lib/three/examples/jsm/
           curl -fsSL -o www/fonts/VT323-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf
           curl -fsSL -o www/fonts/ShareTechMono-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf
           python3 tools/offline.py

@@ -152,6 +152,7 @@ export const MESS_INFO = {
   scuff:   { name:'Segni di artigli', base:17, hp:3.4, r:.85, verb:'LUCIDA', task:true },
   note:    { name:'Foglietto', base:1, hp:.35, r:.45, tool:'hand', verb:'LEGGI', task:true },
   safe:    { name:'Cassaforte a muro', base:1, hp:.5, r:.5, tool:'hand', verb:'COMBINAZIONE', task:true },
+  bucket:  { name:'Secchio con strizzatore', base:0, hp:.45, r:.5, tool:'hand', verb:'SCIACQUA', task:true },
   seat:    { name:'La poltrona del Presidente', base:1, hp:1.2, r:.8, tool:'hand', verb:'SIEDITI', task:true },
 };
 

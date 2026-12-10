@@ -1089,7 +1089,7 @@ function buildTool(t){
     const tip=new THREE.Object3D(); tip.position.set(0,.01,-.71); g.add(tip); g.userData.tip=tip;
     g.position.set(.25,-.27,-.52); g.scale.setScalar(.85);
   }
-  if (t<3){ gloveOn(g,0,.02,0); gloveOn(g,0,-.46,0,0,'l'); } else gloveOn(g,0,-.1,.075,.3);
+  if (t<3){ gloveOn(g,0,.02,0); } else gloveOn(g,0,-.1,.075,.3);
   g.traverse(o=>{ if (o.isMesh){ o.castShadow=false; o.receiveShadow=false; } });
   g.userData.base=[g.position.x,g.position.y,g.position.z]; g.userData.rot=[g.rotation.x,g.rotation.y,g.rotation.z];
   return g;
@@ -1579,7 +1579,10 @@ function pay(){
   G.afterT=0; G.state='after';
 }
 function endAfter(){
-  presCleanup(); G.state='room'; checkMsgs(true); save(); openTerm('turno');
+  presCleanup(); G.state='room'; checkMsgs(true);
+  if (!S.mopTip){ S.mopTip=true; setTimeout(()=>sup('Turno chiuso. Regola numero uno: a fine turno lavi SEMPRE il mocio al lavandino. Sporco pulisce la metà e spalma i residui.',8000),900); }
+  else if ((S.dirt||0)>.2) setTimeout(()=>toast(`Mocio sporco ${Math.round(S.dirt*100)}% · lavalo al lavandino prima del prossimo turno.`,'red',4200),900);
+  save(); openTerm('turno');
 }
 function spawnBeastFront(dist){
   const fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
@@ -2178,7 +2181,7 @@ function gloveOn(parent,x,y,z,rx=0,side='r'){
   { const c=ctr(); h.root.position.x-=c.x; h.root.position.z-=c.z; h.root.position.y-=c.y; }
   { const w=P('wrist'), c=ctr(), dir=w.clone().sub(c).normalize(), up=new THREE.Vector3(0,1,0);
     const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.031,.037,.08,20), rubberMat()); cuff.position.copy(w).addScaledVector(dir,.03); cuff.quaternion.setFromUnitVectors(up,dir); gg.add(cuff);
-    const sl=new THREE.Mesh(new THREE.CylinderGeometry(.044,.05,.34,20), sleeveMat()); sl.position.copy(w).addScaledVector(dir,.23); sl.quaternion.setFromUnitVectors(up,dir); gg.add(sl); }
+    const sl=new THREE.Mesh(new THREE.CylinderGeometry(.042,.046,.14,20), sleeveMat()); sl.position.copy(w).addScaledVector(dir,.12); sl.quaternion.setFromUnitVectors(up,dir); gg.add(sl); }
   gg.traverse(o=>{ if (o.isMesh){ o.renderOrder=2; o.castShadow=false; } });
   return gg; }
 
@@ -3263,7 +3266,7 @@ function buildKit(kind){
       const hose=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0,.02,.0),new THREE.Vector3(.0,.06,.07),new THREE.Vector3(.03,.04,.16),new THREE.Vector3(.05,-.02,.2)]),16,.02,8), M(0x5b6066,.6)); head.add(hose);
       const hose2=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,1.2,8), M(0x5b6066,.6)); hose2.position.set(.035,-.66,.03); g.add(hose2); g.userData.hose2=hose2;
     }
-    g.position.set(.3,-.26,-.3); g.rotation.set(1.25,0,-.3); gloveOn(g,0,.0,0); gloveOn(g,0,-.46,0,0,'l'); Object.assign(g.userData,{ stick, L:1.32, sY:-.65, hH:kind==='vac'?.09:.1 });
+    g.position.set(.3,-.26,-.3); g.rotation.set(1.25,0,-.3); gloveOn(g,0,.0,0); Object.assign(g.userData,{ stick, L:1.32, sY:-.65, hH:kind==='vac'?.09:.1 });
   } else if (kind==='broom'){ // scopa da interni con paletta agganciata al manico
     const wood=M(0x8a6238,.7), stick=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,1.25,10), wood); stick.position.y=-.62; g.add(stick);
     const head=new THREE.Group(); head.position.y=-1.26; g.add(head); g.userData.head=head;
@@ -3274,7 +3277,7 @@ function buildKit(kind){
     const tray=new THREE.Mesh(new THREE.BoxGeometry(.24,.012,.18), M(0xc8b21a,.5)); tray.rotation.x=.3; pan.add(tray);
     const lip=new THREE.Mesh(new THREE.BoxGeometry(.24,.06,.012), M(0xc8b21a,.5)); lip.position.set(0,.03,-.09); pan.add(lip);
     const tip=new THREE.Object3D(); tip.position.set(0,-.12,.03); head.add(tip); g.userData.tip=tip;
-    g.position.set(.3,-.24,-.3); g.rotation.set(1.2,0,-.35); gloveOn(g,0,-.04,0); gloveOn(g,0,-.46,0,0,'l'); Object.assign(g.userData,{ stick, L:1.26, sY:-.62, hH:.14 });
+    g.position.set(.3,-.24,-.3); g.rotation.set(1.2,0,-.35); gloveOn(g,0,-.04,0); Object.assign(g.userData,{ stick, L:1.26, sY:-.62, hH:.14 });
   } else if (kind==='pole'){ // asta telescopica in alluminio col panno in cima
     const s1=new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,1.1,12), alu); s1.position.y=.55; g.add(s1);
     const s2=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,1.1,12), M(0xdfe4e8,.25,.9)); s2.position.y=1.5; g.add(s2); g.userData.ext=s2;
@@ -3284,7 +3287,7 @@ function buildKit(kind){
     const pad=new THREE.Mesh(new THREE.BoxGeometry(.42,.03,.13), M(0x1f6fbf,.6)); pad.position.y=.04; head.add(pad);
     const fib=new THREE.Mesh(new THREE.BoxGeometry(.44,.03,.15), M(0x8a9095,1)); fib.position.y=.07; head.add(fib); g.userData.fib=fib;
     const tip=new THREE.Object3D(); tip.position.set(0,.1,0); head.add(tip); g.userData.tip=tip;
-    g.position.set(.26,-.42,-.42); g.rotation.set(-.62,0,-.18); gloveOn(g,0,.04,0); gloveOn(g,0,.5,0,0,'l'); Object.assign(g.userData,{ stick:null, L:2.05, up:true, hH:.1 });
+    g.position.set(.26,-.42,-.42); g.rotation.set(-.62,0,-.18); gloveOn(g,0,.04,0); Object.assign(g.userData,{ stick:null, L:2.05, up:true, hH:.1 });
   } else if (kind==='polish'){ // lucidatrice monospazzola: manubrio, colonna e disco
     const red=M(0xb02a1e,.45,.2), col=new THREE.Mesh(new THREE.CylinderGeometry(.02,.022,1.15,12), M(0x2b2f33,.4,.6)); col.position.y=-.58; g.add(col);
     const bar=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.38,10), M(0x2b2f33,.4,.6)); bar.rotation.z=PI/2; g.add(bar);
@@ -3297,7 +3300,7 @@ function buildKit(kind){
     const cable=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.05,-.1,0),new THREE.Vector3(.14,-.4,.05),new THREE.Vector3(.12,-.9,.02),new THREE.Vector3(.06,-1.05,0)]),20,.008,6), M(0xe8c21a,.6)); g.add(cable);
     const tip=new THREE.Object3D(); tip.position.set(0,-.1,0); head.add(tip); g.userData.tip=tip;
     g.position.set(.0,-.17,-.36); g.rotation.set(1.12,0,0); g.userData.twoHand=true;
-    const gl=gloveOn(g,.16,0,0); gl.rotation.z=PI/2; const gr2=gloveOn(g,-.16,0,0,0,'l'); gr2.rotation.z=-PI/2; Object.assign(g.userData,{ stick:col, L:1.18, sY:-.58, hH:.1, bar:true });
+    const gl=gloveOn(g,.16,0,0); gl.rotation.z=PI/2; Object.assign(g.userData,{ stick:col, L:1.18, sY:-.58, hH:.1, bar:true });
   } else { // spray: flacone a pompa con lancia
     const tank=new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.2,20), new THREE.MeshMatcapMaterial({ color:0xe8d83a, matcap:MATCAP })); tank.position.set(0,-.12,.06); g.add(tank);
     const liq=new THREE.Mesh(new THREE.CylinderGeometry(.052,.057,.12,20), new THREE.MeshBasicMaterial({ color:new THREE.Color(.4,1.1,.2), transparent:true, opacity:.55 })); liq.position.set(0,-.16,.06); g.add(liq); g.userData.tank=liq;
@@ -3431,7 +3434,7 @@ function buildRoomLife(g){
   [[-.35,-.9],[.35,-.9],[-.35,.9],[.35,.9]].forEach(([x,z])=>add(new THREE.CylinderGeometry(.015,.015,.38,6), S1(0x888c90,.4,.8), x,.19,z,0,cot));
   R.col.push({ x0:-2.5, x1:-1.68, z0:1.4, z1:3.3 });
   // distributore automatico di caffè (fronte verso -z), con vano erogazione incassato
-  const cm=new THREE.Group(); cm.position.set(-1.35,0,3.72); g.add(cm);
+  const cm=new THREE.Group(); cm.position.set(-.33,0,3.72); g.add(cm);
   const blk=S1(0x16181b,.4,.4), sil=S1(0x9aa2a8,.25,.85), red=S1(0x7a1612,.45,.2);
   add(new THREE.BoxGeometry(.64,1.82,.5), blk, 0,.91,.03,0,cm);
   for (const sx of [-1,1]) add(new THREE.BoxGeometry(.03,1.82,.52), sil, sx*.33,.91,.02,0,cm);
@@ -3464,7 +3467,7 @@ function buildRoomLife(g){
   RL.coffeeCup=add(new THREE.CylinderGeometry(.035,.027,.085,16,1,true), new THREE.MeshStandardMaterial({ color:0xf0eee8, roughness:.35, side:THREE.DoubleSide }), -.05,.81,-.16,0,cm); RL.coffeeCup.visible=false;
   RL.coffeeFill=new THREE.Mesh(new THREE.CylinderGeometry(.031,.027,.075,14), S1(0x2a1408,.15)); RL.coffeeFill.position.set(0,-.04,0); RL.coffeeCup.add(RL.coffeeFill);
   RL.coffeeStream=add(new THREE.CylinderGeometry(.003,.003,.16,6), new THREE.MeshStandardMaterial({ color:0x3a1c0a, roughness:.1 }), -.05,.93,-.16,0,cm); RL.coffeeStream.visible=false;
-  R.col.push({ x0:-1.68, x1:-1.02, z0:3.45, z1:4.0 });
+  R.col.push({ x0:-.66, x1:0, z0:3.45, z1:4.0 });
   // lavandino con specchio
   const sk=new THREE.Group(); sk.position.set(.65,0,3.78); g.add(sk);
   add(new THREE.BoxGeometry(.6,.16,.42), S1(0xe8e6e0,.25), 0,.82,0,0,sk);
@@ -3490,7 +3493,7 @@ function buildRoomLife(g){
   // punti di interazione
   RL.items=[
     { id:'term', label:'TERMINALE', x:2.0, y:1.0, z:2.6, r:1.9 },
-    { id:'coffee', label:'CAFFÈ', x:-1.35, y:1.0, z:3.6, r:1.5 },
+    { id:'coffee', label:'CAFFÈ', x:-.33, y:1.0, z:3.6, r:1.5 },
     { id:'sink', label:'LAVA IL MOCIO', x:.65, y:.9, z:3.7, r:1.4 },
     { id:'cot', label:'DORMI', x:-2.0, y:.5, z:2.35, r:1.6 },
     { id:'locker', label:'ARMADIETTO', x:-2.2, y:1.2, z:3.4, r:1.4 },
@@ -3596,7 +3599,7 @@ function actCoffee(){
   if (!RL.cupVM){ RL.cupVM=new THREE.Group(); camera.add(RL.cupVM); const cup=new THREE.Mesh(new THREE.CylinderGeometry(.034,.027,.08,16), new THREE.MeshStandardMaterial({ color:0xf0eee8, roughness:.35 })); RL.cupVM.add(cup);
     const cof=new THREE.Mesh(new THREE.CircleGeometry(.03,16), new THREE.MeshStandardMaterial({ color:0x2a1408, roughness:.15 })); cof.rotation.x=-PI/2; cof.position.y=.034; RL.cupVM.add(cof); gloveOn(RL.cupVM,0,-.005,.01,.25); RL.cupVM.visible=false; }
   const liq=RL.coffeeLiq; let snd=0;
-  startAct({ dur:5.8, walk:.9, keys:[{t:.9,x:-1.4,z:2.95,yaw:PI,pitch:-.12},{t:1.3,x:-1.4,z:2.95,yaw:PI,pitch:-.82},{t:2.9,x:-1.4,z:2.95,yaw:PI,pitch:-.84},{t:3.5,x:-1.4,z:2.95,yaw:PI,pitch:-.3},{t:4.3,x:-1.38,z:3.0,yaw:PI,pitch:.08},{t:5.8,x:-1.2,z:2.8,yaw:PI-.3,pitch:-.1}],
+  startAct({ dur:5.8, walk:.9, keys:[{t:.9,x:-.38,z:2.95,yaw:PI,pitch:-.12},{t:1.3,x:-.38,z:2.95,yaw:PI,pitch:-.82},{t:2.9,x:-.38,z:2.95,yaw:PI,pitch:-.84},{t:3.5,x:-.38,z:2.95,yaw:PI,pitch:-.3},{t:4.3,x:-1.38,z:3.0,yaw:PI,pitch:.08},{t:5.8,x:-1.2,z:2.8,yaw:PI-.3,pitch:-.1}],
     upd:(t,dt)=>{
       if (t>.95 && !ACT.cur.btn){ ACT.cur.btn=true; A.play('typeClick'); A.beep&&A.beep(1); if (RL.cmBtns){ RL.cmBtns[1].material.emissiveIntensity=2.5; setTimeout(()=>RL.cmBtns[1].material.emissiveIntensity=.12,1800); } }
       if (RL.nicheLight) RL.nicheLight.intensity=t>1.1&&t<3.1?.6:0;
@@ -3619,11 +3622,12 @@ function actSleep(dr){
 }
 // --- armadietto dello sgabuzzino ---
 function actLocker(){
-  startAct({ dur:1.7, walk:.9, keys:[{t:.9,x:-1.55,z:3.62,yaw:PI/2,pitch:-.12}], upd:(t)=>{ G.vmHide=t>.8; const o=seg01(t,1.0,1.6); RL.lockDoor.rotation.y=-o*1.75; if (t>1.0 && !ACT.cur.c){ ACT.cur.c=true; A.play('handle',{vol:.6}); A.play('door_creak',{vol:.4,rate:1.4}); } },
-    end:()=>{ G.ract=true; G.vmHide=true; openLocker(()=>{ startAct({ dur:.8, keys:[{t:.8,x:-1.25,z:3.3,yaw:PI/2+.3,pitch:-.1}], upd:(t)=>{ G.vmHide=t<.6; RL.lockDoor.rotation.y=-1.75*(1-seg01(t,0,.5)); if (t>.45 && !ACT.cur.c){ ACT.cur.c=true; A.play('metal_hit',{vol:.35,rate:1.5}); } } }); }); } });
+  startAct({ dur:1.7, walk:.9, keys:[{t:.9,x:-1.05,z:3.38,yaw:PI/2+.12,pitch:-.08}], upd:(t)=>{ G.vmHide=t>.8; const o=seg01(t,1.0,1.6); RL.lockDoor.rotation.y=-o*1.75; RL.lockLight.intensity=o*2.2; if (t>1.0 && !ACT.cur.c){ ACT.cur.c=true; A.play('handle',{vol:.6}); A.play('door_creak',{vol:.4,rate:1.4}); } },
+    end:()=>{ G.ract=true; G.vmHide=true; openLocker(()=>{ startAct({ dur:.8, keys:[{t:.8,x:-1.25,z:3.3,yaw:PI/2+.3,pitch:-.1}], upd:(t)=>{ G.vmHide=t<.6; RL.lockDoor.rotation.y=-1.75*(1-seg01(t,0,.5)); RL.lockLight.intensity=2.2*(1-seg01(t,0,.4)); if (t>.45 && !ACT.cur.c){ ACT.cur.c=true; A.play('metal_hit',{vol:.35,rate:1.5}); } } }); }); } });
 }
 function buildRoomLocker(g){
   const L2=new THREE.Group(); L2.position.set(-2.2,0,3.66); L2.rotation.y=PI/2; g.add(L2);
+  const ll=new THREE.PointLight(0xfff0d8,0,1.6,1.5); ll.position.set(0,1.75,.15); L2.add(ll); RL.lockLight=ll;
   const met=new THREE.MeshStandardMaterial({ color:0x5d6a70, roughness:.45, metalness:.55 }), dk=new THREE.MeshStandardMaterial({ color:0x262b2e, roughness:.7, metalness:.3 });
   const box=(w,h,d,x,y,z,m=met,p=L2)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; p.add(b); return b; };
   box(.56,1.9,.02,0,.95,-.24); box(.02,1.9,.5,-.27,.95,0); box(.02,1.9,.5,.27,.95,0); box(.56,.02,.5,0,1.9,0); box(.56,.06,.5,0,.03,0); box(.52,.015,.46,0,1.55,0,dk);
